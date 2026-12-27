@@ -1,8 +1,8 @@
 # MapLab
 
-MapLab 用 OpenStreetMap（OSM）路网演示两类地图算法。你可以回放 GPS 轨迹，观察车辆在路口如何匹配到具体路段，再用人工标注评估准确率。也可以选取起终点，对比不同寻路算法的路线、搜索耗时和展开节点数。
+MapLab 用 OpenStreetMap（OSM）路网演示两类地图算法。你可以回放 GPS 轨迹，观察车辆在路口如何匹配到具体路段，再用人工标注评估准确率。也可以选取起终点，对比不同寻路算法的路线、搜索耗时和展开节点数。进入三维驾驶，还可以沿 GPS 轨迹或规划路线模拟行驶。
 
-[第一次运行](#第一次运行) · [路线规划](#路线规划) · [技术栈与代码入口](#技术栈与代码入口) · [操作与 API 手册](docs/road-track.md)
+[第一次运行](#第一次运行) · [路线规划](#路线规划) · [三维驾驶](#三维驾驶) · [技术栈与代码入口](#技术栈与代码入口) · [操作与 API 手册](docs/road-track.md)
 
 **新建数据库的业务表为空。** 下图使用上海黄浦的 240 点模拟轨迹和单独下载的 OSM 路网。回放、匹配和规划无需地图密钥，下载路网和加载在线底图需要联网。
 
@@ -23,6 +23,19 @@ MapLab 用 OpenStreetMap（OSM）路网演示两类地图算法。你可以回�
 *上海黄浦 · 240 点模拟轨迹。回放至第 67 点时，工作台选中淮海中路，偏移约 1 米。*
 
 </details>
+
+## 三维驾驶
+
+在「地图匹配」中载入 GPS 轨迹，或在「路线规划」中选好路线。切换到「三维驾驶」，在左上角选择路径来源，点击「开始模拟」。行驶中可以调整车速、切换视角。拖动进度条会暂停在指定位置。
+
+[![跟车视角下，橙色车辆沿蓝色 GPS 轨迹驶过路口](docs/images/lab-drive-follow.png)](docs/images/lab-drive-follow.png)
+
+*跟车视角随车辆转向。蓝线表示上海黄浦的模拟 GPS 轨迹，灰色道路来自 OSM。截图区域未导入建筑轮廓，楼房是程序生成的模拟街区。*
+
+| 俯视 | 自由视角 |
+| --- | --- |
+| [![俯视同一路口，观察轨迹和道路的相对位置](docs/images/lab-drive-top.png)](docs/images/lab-drive-top.png) | [![自由视角下，从斜上方查看转弯处与周边街区](docs/images/lab-drive-free.png)](docs/images/lab-drive-free.png) |
+| 从上方查看车辆转弯前后的行驶路径，对照轨迹与路网。 | 拖动左上角方向盘或画面绕车旋转、调整俯仰，使用滚轮或加减按钮缩放。 |
 
 ## 功能预览
 
@@ -153,6 +166,7 @@ ls "$(pg_config --sharedir)/extension/postgis.control"
 | 层次 | 技术与职责 | 入口 |
 | --- | --- | --- |
 | 地图与回放 | Vue 3、Vite、OpenLayers。处理视口、图层、投影与回放 | [地图组件](frontend/src/components/CivicMap.vue) · [回放控制](frontend/src/composables/usePlayback.js) |
+| 三维驾驶 | Three.js 渲染车辆、路线与建筑，按里程插值模拟行驶 | [驾驶面板](frontend/src/views/DriveView.vue) · [三维场景](frontend/src/map/driveScene.js) · [路径插值](frontend/src/map/drivePath.js) |
 | 接口与业务 | Spring Boot 4、Spring MVC。校验请求，截取最近连续点 | [控制器](backend/src/main/java/org/civicgis/controller) · [匹配服务](backend/src/main/java/org/civicgis/service/impl/RoadMatchServiceImpl.java) |
 | 地图匹配 | Java 17、滑动窗口 HMM、Viterbi。综合投影距离和路网连通性选路 | [RoadMatcher](backend/src/main/java/org/civicgis/domain/RoadMatcher.java) |
 | 路线规划 | 有向路网、单向与双向搜索、备选路线生成 | [RoutePlanner](backend/src/main/java/org/civicgis/domain/RoutePlanner.java) · [规划服务](backend/src/main/java/org/civicgis/service/impl/RouteServiceImpl.java) |
