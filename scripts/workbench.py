@@ -24,7 +24,7 @@ if (RUN / "map_matching_workbench.basemap-key").exists() and (RUN / "postgres" /
     DATABASE = "map_matching_workbench"
 PGDATA = RUN / "postgres"
 SOCKET = RUN / "socket"
-JAR = ROOT / "backend" / "target" / "map-matching-workbench-0.1.0.jar"
+JAR = ROOT / "backend" / "target" / "map_lab-0.2.0.jar"
 PID_FILE = RUN / "backend.pid"
 APP_PASSWORD_FILE = RUN / "datagrip-password.txt"
 DB_PORT = 55440

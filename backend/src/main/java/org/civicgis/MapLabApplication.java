@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class MapMatchingWorkbenchApplication {
+public class MapLabApplication {
     public static void main(String[] args) {
-        SpringApplication.run(MapMatchingWorkbenchApplication.class, args);
+        SpringApplication.run(MapLabApplication.class, args);
     }
 }

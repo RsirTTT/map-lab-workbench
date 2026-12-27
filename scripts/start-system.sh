@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
-jar=backend/target/map-matching-workbench-0.1.0.jar
+jar=backend/target/map_lab-0.2.0.jar
 test -f "$jar" || { echo '请先构建后端 JAR' >&2; exit 1; }
 # 新安装默认连接 maplab。旧项目可在本地单独保留数据库名。
 db_name=maplab

@@ -113,7 +113,7 @@ ls "$(pg_config --sharedir)/extension/postgis.control"
 
 **B. 使用已有 PostgreSQL 服务**　按[数据库初始化顺序](#数据库初始化顺序)准备项目库。创建应用账号并授权，权限可参考 [provision 函数](scripts/workbench.py)。确认连接配置后运行 `sh scripts/start-system.sh`。默认连接 `127.0.0.1:5432/maplab`，可用 `GIS_DB_URL`、`GIS_DB_USER`、`GIS_DB_PASSWORD` 覆盖。脚本首次运行生成底图加密文件 `.runtime/basemap-key`，请单独备份。按 Ctrl+C 仅停止后端。
 
-**已有数据的项目**　建库脚本只用于新安装，不会给已有数据库改名。方式 B 可在 `.runtime/database-name` 里单独写一行原库名，例如 `map_matching_workbench`。显式设置的 `GIS_DB_URL` 优先。DataGrip 也应连接原库。方式 A 检测到旧实例及其原有加密文件时沿用原库名。
+**已有数据的项目**　建库脚本只用于新安装，不会给已有数据库改名。方式 B 可在 `.runtime/database-name` 里单独写一行原库名。显式设置的 `GIS_DB_URL` 优先。DataGrip 也应连接原库。方式 A 检测到旧实例及其原有加密文件时沿用原库名。
 
 ### 3. 在路口做一次对照实验
 
