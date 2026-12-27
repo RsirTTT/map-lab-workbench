@@ -27,13 +27,15 @@ public class OverpassClient {
                 out.write(("data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8));
             }
             int status = connection.getResponseCode();
-            if (status != 200) throw unavailable("Overpass HTTP " + status + " · " + switch (status) {
-                case 400 -> "服务拒绝查询，请检查查询语法";
-                case 403 -> "当前服务拒绝访问，请检查访问限制";
-                case 429 -> "请求受限，请稍后再试";
-                case 504 -> "服务超时，请缩小范围后重试";
-                default -> "服务异常，请稍后重试或切换数据源";
-            });
+            if (status != 200) {
+                throw unavailable("Overpass HTTP " + status + " · " + switch (status) {
+                    case 400 -> "服务拒绝查询，请检查查询语法";
+                    case 403 -> "当前服务拒绝访问，请检查访问限制";
+                    case 429 -> "请求受限，请稍后再试";
+                    case 504 -> "服务超时，请缩小范围后重试";
+                    default -> "服务异常，请稍后重试或切换数据源";
+                });
+            }
             try (var stream = connection.getInputStream()) {
                 return job.receive(stream, connection.getContentLengthLong());
             }

@@ -18,7 +18,10 @@ from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / ".local" / "workbench"
-DATABASE = "map_matching_workbench"
+DATABASE = "maplab"
+# 已初始化的旧实例沿用原库及对应的底图加密文件，避免创建同名项目的空库。
+if (RUN / "map_matching_workbench.basemap-key").exists() and (RUN / "postgres" / "PG_VERSION").exists():
+    DATABASE = "map_matching_workbench"
 PGDATA = RUN / "postgres"
 SOCKET = RUN / "socket"
 JAR = ROOT / "backend" / "target" / "map-matching-workbench-0.1.0.jar"
@@ -108,7 +111,7 @@ def example():
 
 def provision(database, role):
     if query("postgres", f"SELECT 1 FROM pg_database WHERE datname = '{database}'") != "1":
-        if database == DATABASE:
+        if database == "maplab":
             psql("postgres", "-f", "db/000_create_database.sql")
         else:
             pg("createdb", "-w", "-h", str(SOCKET), "-p", str(DB_PORT), "-U", OWNER, database)

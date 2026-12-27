@@ -55,8 +55,9 @@ public class RoadDownloadServiceImpl implements RoadDownloadService {
 
     public static String query(String bbox, String category) {
         var box = Rules.Bbox.parse(bbox);
-        if (box.east() - box.west() > .08000001 || box.north() - box.south() > .08000001)
+        if (box.east() - box.west() > .08000001 || box.north() - box.south() > .08000001) {
             throw Rules.bad("请缩小范围，经纬跨度各不超过 0.08°");
+        }
         String bounds = String.format(Locale.ROOT, "(%.8f,%.8f,%.8f,%.8f)",
                 box.south(), box.west(), box.north(), box.east());
         String selector = "roads".equals(category) ? "way[\"highway\"]" : MapFeature.selector(category);
@@ -89,8 +90,9 @@ public class RoadDownloadServiceImpl implements RoadDownloadService {
         };
         String request = query(bbox, category);
         Job job = new Job(id);
-        if (!active.compareAndSet(null, job))
+        if (!active.compareAndSet(null, job)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "已有地图下载任务，请稍后重试");
+        }
         try {
             return store(client.fetch(endpoint, request, job), job, category);
         } catch (java.net.SocketTimeoutException e) {
@@ -124,9 +126,13 @@ public class RoadDownloadServiceImpl implements RoadDownloadService {
                         data.elements().size() - stats.accepted(), timestamp, stats.geojson());
             }
             var snapshot = json.readValue(bytes, Snapshot.class);
-            if (snapshot.remark() != null) throw unavailable("Overpass 未完整返回，请缩小范围重试");
+            if (snapshot.remark() != null) {
+                throw unavailable("Overpass 未完整返回，请缩小范围重试");
+            }
             timestamp = Instant.parse(snapshot.osm3s().get("timestamp_osm_base"));
-            if (snapshot.elements().size() > 10000) throw unavailable("超过一万条道路，请缩小范围");
+            if (snapshot.elements().size() > 10000) {
+                throw unavailable("超过一万条道路，请缩小范围");
+            }
             Set<Long> seen = new HashSet<>();
             for (Way way : snapshot.elements()) {
                 rows.add(normalize(way, seen));
@@ -144,11 +150,13 @@ public class RoadDownloadServiceImpl implements RoadDownloadService {
         if (!"way".equals(way.type()) || way.id() <= 0 || !seen.add(way.id())
                 || way.tags().get("highway").isBlank() || way.nodes().size() != way.geometry().size()
                 || way.nodes().size() < 2 || way.nodes().size() > 2000 || way.nodes().stream().anyMatch(n -> n <= 0)
-                || way.geometry().stream().allMatch(way.geometry().get(0)::equals))
+                || way.geometry().stream().allMatch(way.geometry().get(0)::equals)) {
             throw unavailable("道路节点或属性异常，未导入");
+        }
         var coordinates = way.geometry().stream().map(p -> {
-            if (!Double.isFinite(p.lon()) || !Double.isFinite(p.lat()) || Math.abs(p.lon()) > 180 || Math.abs(p.lat()) > 90)
+            if (!Double.isFinite(p.lon()) || !Double.isFinite(p.lat()) || Math.abs(p.lon()) > 180 || Math.abs(p.lat()) > 90) {
                 throw unavailable("道路坐标异常，未导入");
+            }
             return List.of(p.lon(), p.lat());
         }).toList();
         return new Row(way.id(), way.tags(), way.nodes(), coordinates);

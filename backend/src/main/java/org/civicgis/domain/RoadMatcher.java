@@ -23,7 +23,17 @@ public final class RoadMatcher {
     private final Map<Long, List<Hop>> graph = new HashMap<>();
 
     public record Coordinate(double lon, double lat) {}
-    public record Road(long id, String direction, List<Long> nodes, List<Coordinate> coordinates) {}
+    public record Road(long id, String direction, List<Long> nodes, List<Coordinate> coordinates) {
+        // 正向以 OSM 节点顺序为准，-1 表示只允许逆序通行。
+        boolean allowsForward() {
+            return !"-1".equals(direction);
+        }
+
+        boolean allowsReverse() {
+            return !List.of("yes", "true", "1").contains(direction);
+        }
+    }
+
     public record Match(long roadId, Coordinate coordinate, double offsetMeters) {}
     public record CandidateScore(Match match, double probability, boolean reachable) {}
     public record Evaluation(Match selected, List<CandidateScore> candidates, int pointsUsed) {}
@@ -49,17 +59,27 @@ public final class RoadMatcher {
         this.radiusMeters = radiusMeters;
         longitudeScale = METERS_PER_DEGREE * Math.cos(Math.toRadians(origin.lat));
         for (Road road : roads) {
-            boolean forward = !"-1".equals(road.direction);
-            boolean reverse = !List.of("yes", "true", "1").contains(road.direction);
-            for (int i = 0; i + 1 < road.nodes.size(); i++) {
-                XY a = project(road.coordinates.get(i));
-                XY b = project(road.coordinates.get(i + 1));
-                double length = a.distance(b);
-                long from = road.nodes.get(i);
-                long to = road.nodes.get(i + 1);
-                if (length > 0) edges.add(new Edge(road, i, from, to, a, b, length, forward, reverse));
-                if (forward) graph.computeIfAbsent(from, node -> new ArrayList<>()).add(new Hop(to, length));
-                if (reverse) graph.computeIfAbsent(to, node -> new ArrayList<>()).add(new Hop(from, length));
+            addRoad(road);
+        }
+    }
+
+    private void addRoad(Road road) {
+        boolean forward = road.allowsForward();
+        boolean reverse = road.allowsReverse();
+        for (int i = 0; i + 1 < road.nodes.size(); i++) {
+            XY a = project(road.coordinates.get(i));
+            XY b = project(road.coordinates.get(i + 1));
+            double length = a.distance(b);
+            long from = road.nodes.get(i);
+            long to = road.nodes.get(i + 1);
+            if (length > 0) {
+                edges.add(new Edge(road, i, from, to, a, b, length, forward, reverse));
+            }
+            if (forward) {
+                graph.computeIfAbsent(from, node -> new ArrayList<>()).add(new Hop(to, length));
+            }
+            if (reverse) {
+                graph.computeIfAbsent(to, node -> new ArrayList<>()).add(new Hop(from, length));
             }
         }
     }
@@ -69,7 +89,9 @@ public final class RoadMatcher {
     // 路径规划需要保留投影落在哪一小段。恰好落在路口时直接使用共享节点。
     Snap snap(Coordinate point, long virtualNode) {
         var nearby = candidates(project(point));
-        if (nearby.isEmpty()) return null;
+        if (nearby.isEmpty()) {
+            return null;
+        }
         Candidate best = nearby.get(0);
         long node = best.fraction == 0 ? best.edge.from : best.fraction == 1 ? best.edge.to : virtualNode;
         return new Snap(toMatch(best), best.edge.index, best.fraction, node);
@@ -80,41 +102,59 @@ public final class RoadMatcher {
     }
 
     public Evaluation matchCurrent(List<Coordinate> points) {
-        List<State> previous = List.of();
-        List<State> evaluated = List.of();
+        List<State> reachable = List.of();
+        List<State> current = List.of();
+        XY previousPoint = null;
         int pointsUsed = 0;
-        XY last = null;
+
         for (Coordinate observation : points) {
-            XY position = project(observation);
-            List<Candidate> candidates = candidates(position);
-            List<State> current = new ArrayList<>();
-            if (!previous.isEmpty() && last != null) {
-                double direct = last.distance(position);
-                double maxRoute = Math.min(750, Math.max(100, direct * 3 + 60));
-                Map<Long, Map<Long, Double>> distances = new HashMap<>();
-                for (Candidate candidate : candidates) {
-                    double cost = Double.POSITIVE_INFINITY;
-                    for (State state : previous) {
-                        double length = routeDistance(state.candidate, candidate, maxRoute, distances);
-                        if (length <= maxRoute) cost = Math.min(cost, state.cost + Math.abs(length - direct) / betaMeters);
-                    }
-                    current.add(new State(candidate, cost + emission(candidate)));
-                }
-            }
-            previous = current.stream().filter(state -> Double.isFinite(state.cost)).toList();
-            if (previous.isEmpty()) {
-                current.clear();
-                for (Candidate candidate : candidates) current.add(new State(candidate, emission(candidate)));
-                previous = List.copyOf(current);
-                pointsUsed = previous.isEmpty() ? 0 : 1;
+            XY point = project(observation);
+            List<Candidate> nearby = candidates(point);
+            current = reachable.isEmpty()
+                    ? List.of()
+                    : transitionScores(reachable, nearby, previousPoint.distance(point));
+
+            // 不可达候选仍可在界面展示，但不能作为下一个点的前驱。
+            reachable = current.stream().filter(state -> Double.isFinite(state.cost)).toList();
+            if (reachable.isEmpty()) {
+                // 首点或所有转移均不可达时，从当前观测重新开始。
+                current = nearby.stream().map(candidate -> new State(candidate, emission(candidate))).toList();
+                reachable = current;
+                pointsUsed = current.isEmpty() ? 0 : 1;
             } else {
                 pointsUsed++;
             }
-            evaluated = current;
-            last = position;
+            previousPoint = point;
         }
-        if (evaluated.isEmpty()) return new Evaluation(null, List.of(), 0);
+        return rankCandidates(current, pointsUsed);
+    }
 
+    // 对每个候选保留代价最低的前驱。距离差越大，指数分布对应的转移代价越高。
+    private List<State> transitionScores(List<State> previous, List<Candidate> nearby, double directMeters) {
+        double maxRouteMeters = Math.min(750, Math.max(100, directMeters * 3 + 60));
+        // 相邻两次观测间的所有候选共用同一距离上限，可按出发节点复用最短路。
+        Map<Long, Map<Long, Double>> distances = new HashMap<>();
+        var scores = new ArrayList<State>();
+        for (Candidate candidate : nearby) {
+            double bestCost = Double.POSITIVE_INFINITY;
+            for (State state : previous) {
+                double routeMeters = routeDistance(state.candidate, candidate, maxRouteMeters, distances);
+                if (routeMeters <= maxRouteMeters) {
+                    double transition = Math.abs(routeMeters - directMeters) / betaMeters;
+                    bestCost = Math.min(bestCost, state.cost + transition);
+                }
+            }
+            scores.add(new State(candidate, bestCost + emission(candidate)));
+        }
+        return scores;
+    }
+
+    private Evaluation rankCandidates(List<State> evaluated, int pointsUsed) {
+        if (evaluated.isEmpty()) {
+            return new Evaluation(null, List.of(), 0);
+        }
+
+        // 同一道路可能命中多个形状段，只保留最低代价，再归一化为相对得分。
         var seen = new HashSet<Long>();
         List<State> ranked = evaluated.stream().sorted(Comparator.comparingDouble(State::cost))
                 .filter(state -> seen.add(state.candidate.edge.road.id)).toList();
@@ -133,6 +173,7 @@ public final class RoadMatcher {
                 a.lat + (b.lat - a.lat) * best.fraction), best.offset);
     }
 
+    // 高斯观测项的负对数，省去同一窗口中所有候选共享的常数。
     private double emission(Candidate candidate) {
         double error = candidate.offset / sigmaMeters;
         return error * error / 2;
@@ -147,13 +188,17 @@ public final class RoadMatcher {
         var matches = new ArrayList<Candidate>();
         for (Edge edge : edges) {
             if (point.x < Math.min(edge.a.x, edge.b.x) - radiusMeters || point.x > Math.max(edge.a.x, edge.b.x) + radiusMeters
-                    || point.y < Math.min(edge.a.y, edge.b.y) - radiusMeters || point.y > Math.max(edge.a.y, edge.b.y) + radiusMeters) continue;
+                    || point.y < Math.min(edge.a.y, edge.b.y) - radiusMeters || point.y > Math.max(edge.a.y, edge.b.y) + radiusMeters) {
+                continue;
+            }
             double dx = edge.b.x - edge.a.x;
             double dy = edge.b.y - edge.a.y;
             double fraction = Math.max(0, Math.min(1,
                     ((point.x - edge.a.x) * dx + (point.y - edge.a.y) * dy) / (dx * dx + dy * dy)));
             double offset = point.distance(new XY(edge.a.x + fraction * dx, edge.a.y + fraction * dy));
-            if (offset <= radiusMeters) matches.add(new Candidate(edge, fraction, offset));
+            if (offset <= radiusMeters) {
+                matches.add(new Candidate(edge, fraction, offset));
+            }
         }
         return matches.stream().sorted(Comparator.comparingDouble(Candidate::offset)).limit(CANDIDATES).toList();
     }
@@ -162,7 +207,8 @@ public final class RoadMatcher {
         Edge edge = from.edge;
         double minimum = Double.POSITIVE_INFINITY;
         double delta = to.fraction - from.fraction;
-        if (edge == to.edge && (delta == 0 || delta > 0 && edge.forward || delta < 0 && edge.reverse)) {
+        boolean alongAllowedDirection = delta == 0 || (delta > 0 && edge.forward) || (delta < 0 && edge.reverse);
+        if (edge == to.edge && alongAllowedDirection) {
             minimum = Math.abs(delta) * edge.length;
         }
         for (Hop out : endpoints(from, true)) {
@@ -194,7 +240,9 @@ public final class RoadMatcher {
         queue.add(new Hop(start, 0));
         while (!queue.isEmpty()) {
             Hop next = queue.remove();
-            if (next.distance > distances.get(next.node)) continue;
+            if (next.distance > distances.get(next.node)) {
+                continue;
+            }
             for (Hop edge : graph.getOrDefault(next.node, List.of())) {
                 double distance = next.distance + edge.distance;
                 if (distance <= limit && distance < distances.getOrDefault(edge.node, Double.POSITIVE_INFINITY)) {

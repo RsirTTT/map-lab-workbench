@@ -12,7 +12,9 @@ public final class Rules {
     public record Bbox(double west, double south, double east, double north) {
         public static Bbox parse(String value) {
             String[] parts = value.split(",", -1);
-            if (parts.length != 4) throw bad("bbox 须包含 west,south,east,north");
+            if (parts.length != 4) {
+                throw bad("bbox 须包含 west,south,east,north");
+            }
             try {
                 Bbox bbox = new Bbox(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]),
                         Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
@@ -39,11 +41,15 @@ public final class Rules {
     }
 
     public static void limit(int limit, int max) {
-        if (limit < 1 || limit > max) throw bad("limit 须为 1 至 " + max);
+        if (limit < 1 || limit > max) {
+            throw bad("limit 须为 1 至 " + max);
+        }
     }
 
     public static void cursor(Long id) {
-        if (id != null && id < 1) throw bad("ID 和游标须为正整数");
+        if (id != null && id < 1) {
+            throw bad("ID 和游标须为正整数");
+        }
     }
 
     public static ResponseStatusException bad(String message) {

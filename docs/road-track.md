@@ -150,4 +150,4 @@ lon,lat,timestamp
 
 [005](../db/005_basemap_key.sql) 创建密钥表，[009](../db/009_esri_basemap.sql) 扩展允许的厂商。Esri、Google、高德和百度的配置在 `civic.basemap_key` 中分别加密保存。高德的两项密钥保存在同一条记录中。点击保存或覆盖会先写库，再尝试连接。连接失败仍保留新值。选择厂商会从本机接口取回配置并连接，点击底图旁的齿轮可修改密钥或断开连接。修改时重新输入，断开保留配置，删除仅移除本机该厂商记录，不会在厂商处撤销密钥。浏览器本地存储只记底图名称，刷新可自动重连，可能产生费用。
 
-数据库采用 AES-GCM 密文。请按启动方式单独备份加密文件。项目独立实例默认使用 `.local/workbench/map_matching_workbench.basemap-key`，已有 PostgreSQL 服务模式默认使用 `.runtime/basemap-key`。文件丢失后需重新配置密钥。本机接口 `/api/basemap-keys/{provider}` 支持 GET、PUT 和 DELETE，要求本机 Host 和 `X-Map-Client: local`。当前无用户鉴权，本机其他用户或进程也可能读取明文。仅供可信单机使用，不要对外转发端口。
+数据库采用 AES-GCM 密文。请按启动方式单独备份加密文件。新建独立实例默认使用 `.local/workbench/maplab.basemap-key`，旧实例请保留原库名对应的加密文件，已有 PostgreSQL 服务模式默认使用 `.runtime/basemap-key`。文件丢失后需重新配置密钥。本机接口 `/api/basemap-keys/{provider}` 支持 GET、PUT 和 DELETE，要求本机 Host 和 `X-Map-Client: local`。当前无用户鉴权，本机其他用户或进程也可能读取明文。仅供可信单机使用，不要对外转发端口。

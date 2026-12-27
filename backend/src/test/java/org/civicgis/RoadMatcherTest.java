@@ -42,6 +42,7 @@ class RoadMatcherTest {
         assertThat(unmatched.selected()).isNull();
         assertThat(unmatched.candidates()).isEmpty();
     }
+
     @Test
     void configuredRadiusChangesWhetherARoadIsACandidate() {
         Coordinate origin = new Coordinate(0, 0);
@@ -71,5 +72,23 @@ class RoadMatcherTest {
         assertThat(strict.matchCurrent(single)).isEqualTo(defaults.matchCurrent(single));
         assertThat(new RoadMatcher(start, roads, 60, 4.07, 15).matchCurrent(single).candidates().get(0).probability())
                 .isGreaterThan(defaults.matchCurrent(single).candidates().get(0).probability());
+    }
+
+    @Test
+    void restartsWithCurrentObservationWhenAllTransitionsAreUnreachable() {
+        var first = new Coordinate(0, 0);
+        var second = new Coordinate(.002, 0);
+        var third = new Coordinate(.0025, 0);
+        var roads = List.of(
+                new Road(1, "yes", List.of(1L, 2L), List.of(first, new Coordinate(.0005, 0))),
+                new Road(2, "yes", List.of(3L, 4L), List.of(second, third)));
+        var matcher = new RoadMatcher(first, roads, DEFAULT_RADIUS_METERS);
+
+        // 两条路没有公共节点。切换后只保留第二条路上的连续观测。
+        assertThat(matcher.matchCurrent(List.of(first, second)))
+                .isEqualTo(matcher.matchCurrent(List.of(second)));
+        var result = matcher.matchCurrent(List.of(first, second, third));
+        assertThat(result.pointsUsed()).isEqualTo(2);
+        assertThat(result.selected().roadId()).isEqualTo(2);
     }
 }

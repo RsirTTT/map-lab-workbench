@@ -34,13 +34,17 @@ public class BasemapKeyController {
         if (!host.matches("(127\\.0\\.0\\.1|localhost)(:[0-9]+)?")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        if (!List.of("google", "amap", "baidu", "esri").contains(provider)) throw Rules.bad("未知底图");
+        if (!List.of("google", "amap", "baidu", "esri").contains(provider)) {
+            throw Rules.bad("未知底图");
+        }
     }
 
     @GetMapping
     public ResponseEntity<BasemapCredentials> load(@PathVariable String provider) {
         var result = service.load(provider);
-        if (result.isEmpty()) return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        if (result.isEmpty()) {
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result.get());
     }
 

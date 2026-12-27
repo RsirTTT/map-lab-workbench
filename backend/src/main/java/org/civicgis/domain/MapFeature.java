@@ -57,17 +57,21 @@ public record MapFeature(String type, long id, Map<String, String> tags, Point c
     public record Batch(Map<String, String> osm3s, String remark, List<MapFeature> elements) {
         public List<Row> normalize(String category) {
             selector(category);
-            if (remark != null || elements.size() > 10000)
+            if (remark != null || elements.size() > 10000) {
                 throw unavailable("地图数据未完整返回或超过一万条，请缩小范围");
+            }
             var seen = new HashSet<String>();
             var rows = new ArrayList<Row>();
             for (var item : elements) {
                 if (item.id <= 0 || !seen.add(item.type + "/" + item.id) || item.tags.isEmpty()
                         || !List.of("node", "way", "relation").contains(item.type)
-                        || ("traffic".equals(category) && !"node".equals(item.type)))
+                        || ("traffic".equals(category) && !"node".equals(item.type))) {
                     throw unavailable("地图要素异常，未导入该类别");
+                }
                 Shape shape = item.shape(category);
-                if (shape != null) rows.add(new Row(item.type, item.id, item.tags, item.members, shape));
+                if (shape != null) {
+                    rows.add(new Row(item.type, item.id, item.tags, item.members, shape));
+                }
             }
             return rows;
         }
@@ -82,30 +86,48 @@ public record MapFeature(String type, long id, Map<String, String> tags, Point c
         String kind = geometryType(category);
         if (kind.equals("Point")) {
             Point point = location(category);
-            if (point == null && category.equals("restriction")) return null;
+            if (point == null && category.equals("restriction")) {
+                return null;
+            }
             return new Shape(kind, coordinates(point));
         }
-        if (!type.equals("way") || geometry == null || geometry.size() < 2) return null;
+        if (!type.equals("way") || geometry == null || geometry.size() < 2) {
+            return null;
+        }
         var line = geometry.stream().map(MapFeature::coordinates).toList();
-        if (kind.equals("LineString")) return new Shape(kind, line);
+        if (kind.equals("LineString")) {
+            return new Shape(kind, line);
+        }
         // 只接收完整闭合的单环，不人为连接缺口或推测内环。
-        if (line.size() < 4 || !line.get(0).equals(line.get(line.size() - 1))) return null;
+        if (line.size() < 4 || !line.get(0).equals(line.get(line.size() - 1))) {
+            return null;
+        }
         return new Shape(kind, List.of(line));
     }
 
     private Point location(String category) {
-        if (!"restriction".equals(category)) return type.equals("node") ? new Point(lon, lat) : center;
-        if (!"relation".equals(type) || !"restriction".equals(tags.get("type")))
+        if (!"restriction".equals(category)) {
+            return type.equals("node") ? new Point(lon, lat) : center;
+        }
+        if (!"relation".equals(type) || !"restriction".equals(tags.get("type"))) {
             throw unavailable("转向关系类型异常");
+        }
         // 部分 OSM 关系只剩单侧道路，不能用该道路的中心猜测转向位置。
         if (members == null || members.stream().noneMatch(m -> "from".equals(m.role) && "way".equals(m.type))
-                || members.stream().noneMatch(m -> "to".equals(m.role) && "way".equals(m.type))) return null;
+                || members.stream().noneMatch(m -> "to".equals(m.role) && "way".equals(m.type))) {
+            return null;
+        }
         // via 为路段时用其中一个形状点表示限制位置，保留完整成员供核对。
         for (var member : members) {
-            if (!"via".equals(member.role)) continue;
-            if ("node".equals(member.type) && member.lon != null && member.lat != null) return new Point(member.lon, member.lat);
-            if ("way".equals(member.type) && member.geometry != null && !member.geometry.isEmpty())
+            if (!"via".equals(member.role)) {
+                continue;
+            }
+            if ("node".equals(member.type) && member.lon != null && member.lat != null) {
+                return new Point(member.lon, member.lat);
+            }
+            if ("way".equals(member.type) && member.geometry != null && !member.geometry.isEmpty()) {
                 return member.geometry.get(member.geometry.size() / 2);
+            }
         }
         return null;
     }

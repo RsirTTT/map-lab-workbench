@@ -35,7 +35,7 @@ MyBatis Starter 为标有 `@Mapper` 的接口生成代理。[PostGIS 配置](../
 - [路网入库](../backend/src/main/resources/mapper/RoadImportMapper.xml) 和轨迹保存都在写入时返回结果，用 `affectData="true"` 标明写操作并刷新缓存。集成测试通过主动回滚轨迹保存来验证事务边界。
 - [底图密钥](../backend/src/main/resources/mapper/BasemapKeyMapper.xml) 处理二进制列。避免开启会记录 SQL 参数的调试日志。
 
-匹配算法放在 domain，外部请求放在 client，共用范围校验放在 validation。道路匹配中，RoadMapper 返回 RoadLinkEntity，RoadMatchServiceImpl 转换成算法需要的 RoadMatcher.Road，接口返回 RoadMatch.Result。数据库字段、算法模型和返回结构可分别演进。
+匹配算法放在 domain，外部请求放在 client，共用范围校验放在 validation。RoadMapper 返回 RoadLinkEntity。匹配与规划共用 [RoadConverter](../backend/src/main/java/org/civicgis/service/impl/RoadConverter.java)，按节点顺序解析道路几何。匹配接口返回 RoadMatch.Result，规划接口返回 Route.Result。数据库字段、算法模型和返回结构可分别演进。
 
 Vue 文件按 template、script setup、style scoped 排列。纯入口 App.vue 无专属样式。共用按钮、表单和颜色保留在 style.css。OpenLayers 运行时生成的控件通过 :deep 选择，框选矩形使用 :global。组合函数保留在独立模块，方便单独测试和回收请求、定时器。
 

@@ -102,7 +102,7 @@ ls "$(pg_config --sharedir)/extension/postgis.control"
 (cd backend && mvn -o -s offline-settings.xml -gs offline-settings.xml package)
 ```
 
-**选择一种启动方式。** 两种方式默认使用同名数据库 `map_matching_workbench`，但连接不同的 PostgreSQL 实例，数据彼此独立。
+**选择一种启动方式。** 两种方式默认使用同名数据库 `maplab`，但连接不同的 PostgreSQL 实例，数据彼此独立。
 
 | 启动方式 | 页面地址 | PostgreSQL 默认端口 | 应用账号 | 初始化 |
 | --- | --- | --- | --- | --- |
@@ -111,7 +111,9 @@ ls "$(pg_config --sharedir)/extension/postgis.control"
 
 **A. 首次体验**　运行 `python3 scripts/workbench.py start`。脚本在 `.local/workbench/` 管理独立数据库并启动后端。停止时执行 `python3 scripts/workbench.py stop`，数据会保留。
 
-**B. 使用已有 PostgreSQL 服务**　按[数据库初始化顺序](#数据库初始化顺序)准备项目库。创建应用账号并授权，权限可参考 [provision 函数](scripts/workbench.py)。确认连接配置后运行 `sh scripts/start-system.sh`。默认连接 `127.0.0.1:5432/map_matching_workbench`，可用 `GIS_DB_URL`、`GIS_DB_USER`、`GIS_DB_PASSWORD` 覆盖。脚本首次运行生成底图加密文件 `.runtime/basemap-key`，请单独备份。按 Ctrl+C 仅停止后端。
+**B. 使用已有 PostgreSQL 服务**　按[数据库初始化顺序](#数据库初始化顺序)准备项目库。创建应用账号并授权，权限可参考 [provision 函数](scripts/workbench.py)。确认连接配置后运行 `sh scripts/start-system.sh`。默认连接 `127.0.0.1:5432/maplab`，可用 `GIS_DB_URL`、`GIS_DB_USER`、`GIS_DB_PASSWORD` 覆盖。脚本首次运行生成底图加密文件 `.runtime/basemap-key`，请单独备份。按 Ctrl+C 仅停止后端。
+
+**已有数据的项目**　建库脚本只用于新安装，不会给已有数据库改名。方式 B 可在 `.runtime/database-name` 里单独写一行原库名，例如 `map_matching_workbench`。显式设置的 `GIS_DB_URL` 优先。DataGrip 也应连接原库。方式 A 检测到旧实例及其原有加密文件时沿用原库名。
 
 ### 3. 在路口做一次对照实验
 
@@ -175,14 +177,14 @@ ls "$(pg_config --sharedir)/extension/postgis.control"
 | [008](db/008_feature_geometry.sql) | 保留原有点位，扩展类别并支持线和单环面 |
 | [009](db/009_esri_basemap.sql) | 为已有底图密钥表增加 Esri 支持 |
 
-如需在已有 PostgreSQL 实例手动建库，使用有建库权限的账号在 DataGrip 连接维护库 `postgres`，开启自动提交，单独执行 [000](db/000_create_database.sql)。已有同名库时跳过此步。随后切换到 `map_matching_workbench`，使用 psql 按顺序执行 001–009，这些文件含 psql 专用命令。手动建库不会创建应用账号或配置权限。方式 A 由脚本管理独立实例，无需手动执行这些 SQL。
+如需在已有 PostgreSQL 实例手动建库，使用有建库权限的账号在 DataGrip 连接维护库 `postgres`，开启自动提交，单独执行 [000](db/000_create_database.sql)。已有同名库时跳过此步。随后切换到 `maplab`，使用 psql 按顺序执行 001–009，这些文件含 psql 专用命令。手动建库不会创建应用账号或配置权限。方式 A 由脚本管理独立实例，无需手动执行这些 SQL。
 
 ## 日常开发
 
 - **前端热更新**　保持后端运行，执行 `(cd frontend && npm run dev)`，打开 [开发页面](http://127.0.0.1:5173/)。开发服务器将 `/api` 转发至本机 8080 端口。使用独立测试实例时，在 `frontend/.env.development.local` 设置 `DEV_API_TARGET=http://127.0.0.1:5174`。
 - **环境配置**　[公共配置](frontend/.env) 设置默认经纬度和缩放级别，[开发配置](frontend/.env.development) 设置端口和代理。个人覆盖分别写到 `frontend/.env.local` 和 `frontend/.env.development.local`，修改后重新启动 Vite。打包版需重新构建。
 - **更新服务**　按所选启动方式先停止后端，再构建并重新启动。重复执行 `start` 不会重新加载 JAR。
-- **DataGrip 连接**　数据库为 `map_matching_workbench`，业务 schema 为 `civic`。方式 B 使用已有服务的连接信息。仅方式 A 支持以下密码管理操作。要用 `civic_app` 连接 `127.0.0.1:55440`，在服务运行时执行 `python3 scripts/workbench.py datagrip`。此操作会设置本机登录密码并重启后端。如需自定义或更换密码，执行 `python3 scripts/workbench.py set-password`，按提示输入两次。仅支持英文字母、数字、下划线和短横线。密码保存在 Git 忽略的 `.local/workbench/datagrip-password.txt`，启动时通过 `GIS_DB_PASSWORD` 注入 Spring Boot。
+- **DataGrip 连接**　新安装的默认数据库为 `maplab`，业务 schema 为 `civic`。方式 B 使用已有服务的连接信息。仅方式 A 支持以下密码管理操作。要用 `civic_app` 连接 `127.0.0.1:55440`，在服务运行时执行 `python3 scripts/workbench.py datagrip`。此操作会设置本机登录密码并重启后端。如需自定义或更换密码，执行 `python3 scripts/workbench.py set-password`，按提示输入两次。仅支持英文字母、数字、下划线和短横线。密码保存在 Git 忽略的 `.local/workbench/datagrip-password.txt`，启动时通过 `GIS_DB_PASSWORD` 注入 Spring Boot。
 
 ### 运行测试
 

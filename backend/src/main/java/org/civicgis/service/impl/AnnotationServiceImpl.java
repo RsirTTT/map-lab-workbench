@@ -83,7 +83,9 @@ public class AnnotationServiceImpl implements AnnotationService {
         int total = preview(trackId, start, end).total();
         // 以数据库最终写入的行数为准，预览后其他人保存的点也会被跳过。
         int inserted = mapper.insertRange(trackId, start, end, input);
-        if (inserted < 0) throw Rules.bad("所选路段不存在，请刷新路网");
+        if (inserted < 0) {
+            throw Rules.bad("所选路段不存在，请刷新路网");
+        }
         return new RangeResult(total, total - inserted, inserted);
     }
 }
