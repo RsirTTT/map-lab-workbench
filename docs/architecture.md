@@ -1,10 +1,10 @@
 # 从一次单步回放读懂工作台
 
-建议先在「短时跳点」轨迹第 2709 点暂停，点击「下一个点」，跟踪以下调用。界面从第 1 点计数，数组下标从 0 开始。
+先按 [README](../README.md#第一次运行) 导入上海黄浦的 240 点示例轨迹，下载周边路网。暂停在第 32 点，再点击「下一个点」，跟踪第 33 点的请求。界面从第 1 点计数，数组下标从 0 开始。
 
 | 步骤 | 入口 | 重点 |
 |---|---|---|
-| 1. 发送回放操作 | [RoadTrackPanel.vue](../frontend/src/views/RoadTrackPanel.vue) | 页面组合各模块，共享地图引用、采样点数组和可播放状态。单步调用 pauseAndSeek。 |
+| 1. 发送回放操作 | [RoadTrackPanel.vue](../frontend/src/views/RoadTrackPanel.vue) | 页面组合各模块，共享地图引用、采样点数组和可播放状态。普通回放时，单步通过 `moveTo` 调用 `pauseAndSeek`。 |
 | 2. 构造请求 | [usePlayback.js](../frontend/src/composables/usePlayback.js) | seek 更新游标，调用 [matchingWindow](../frontend/src/utils/track.js) 截取当前点及之前的点。遇到断点停止回溯。 |
 | 3. 接收输入 | [RoadMatchController.java](../backend/src/main/java/org/civicgis/controller/RoadMatchController.java) | 校验 [RoadMatch.Window](../backend/src/main/java/org/civicgis/dto/RoadMatch.java)，将请求交给服务。 |
 | 4. 取得路网 | [RoadMatchServiceImpl.java](../backend/src/main/java/org/civicgis/service/impl/RoadMatchServiceImpl.java) | recentWindow 剔除跨越过大跳点的历史。调用 [RoadMapper.matchingRoads](../backend/src/main/java/org/civicgis/mapper/RoadMapper.java)，按包围盒筛选可参与匹配的道路。 |
@@ -13,7 +13,8 @@
 
 ## 修改功能时从哪里入手
 
-- **轨迹导入**。在 [useTrackLibrary.js](../frontend/src/composables/useTrackLibrary.js) 看 readTrack、drawBatches 和 saveTrack。TXT 和历史记录分别解析后共用分批绘制，只有文件导入触发保存。后端 [Track](../backend/src/main/java/org/civicgis/dto/Track.java) 定义采样点、上传内容和列表摘要。[TrackServiceImpl](../backend/src/main/java/org/civicgis/service/impl/TrackServiceImpl.java) 校验坐标与时间，[TrackMapper](../backend/src/main/java/org/civicgis/mapper/TrackMapper.java) 读写 JSONB。
+- **路线规划**　[useRoutePlan.js](../frontend/src/composables/useRoutePlan.js) 提交起终点与算法选项。[RouteServiceImpl](../backend/src/main/java/org/civicgis/service/impl/RouteServiceImpl.java) 读取可通行道路和转向规则，[RoutePlanner](../backend/src/main/java/org/civicgis/domain/RoutePlanner.java) 生成主路线、备选路线和搜索统计。[routeLayer.js](../frontend/src/map/routeLayer.js) 绘制路线和吸附偏移。
+- **轨迹导入**　在 [useTrackLibrary.js](../frontend/src/composables/useTrackLibrary.js) 看 readTrack、drawBatches 和 saveTrack。TXT 和历史记录分别解析后共用分批绘制，只有文件导入触发保存。后端 [Track](../backend/src/main/java/org/civicgis/dto/Track.java) 定义采样点、上传内容和列表摘要。[TrackServiceImpl](../backend/src/main/java/org/civicgis/service/impl/TrackServiceImpl.java) 校验坐标与时间，[TrackMapper](../backend/src/main/java/org/civicgis/mapper/TrackMapper.java) 读写 JSONB。
 - **视口查询**。[useRoadViewport.js](../frontend/src/composables/useRoadViewport.js) 控制防抖、取消和分页。控制器将查询交给 RoadService，RoadServiceImpl 校验范围和分页参数，再调用 RoadMapper。按编号查不到道路时由服务返回 HTTP 404。
 - **路网下载**。[RoadDownloadServiceImpl](../backend/src/main/java/org/civicgis/service/impl/RoadDownloadServiceImpl.java) 管理任务、校验快照和整理字段。[OverpassClient](../backend/src/main/java/org/civicgis/client/OverpassClient.java) 请求外部数据，[RoadImportMapper](../backend/src/main/java/org/civicgis/mapper/RoadImportMapper.java) 在下载和校验完成后用一条 SQL 原子写入并统计。下载等待期间无需持有数据库事务。
 - **底图与密钥**。[CivicMap.vue](../frontend/src/components/CivicMap.vue) 管理地图生命周期和交互，[useBasemap.js](../frontend/src/composables/useBasemap.js) 管理底图选择、连接、失败回退与释放。[BasemapKeyServiceImpl](../backend/src/main/java/org/civicgis/service/impl/BasemapKeyServiceImpl.java) 处理加解密，BasemapKeyMapper 只读写密文和随机数。
@@ -42,7 +43,7 @@ Vue 文件按 template、script setup、style scoped 排列。纯入口 App.vue 
 
 | 目录 | 职责与入口 |
 |---|---|
-| [api](../frontend/src/api/) | [HTTP 请求与错误处理](../frontend/src/api/http.js)、[路网和匹配](../frontend/src/api/roads.js)、[轨迹读写](../frontend/src/api/tracks.js)、[底图密钥和谷歌会话](../frontend/src/api/basemaps.js) |
+| [api](../frontend/src/api/) | [HTTP 请求与错误处理](../frontend/src/api/http.js)、[路网和匹配](../frontend/src/api/roads.js)、[轨迹读写](../frontend/src/api/tracks.js)、[底图密钥、Google 会话与 Esri 影像验证](../frontend/src/api/basemaps.js) |
 | [views](../frontend/src/views/) | 工作台页面，组合地图、调参区和回放栏 |
 | [components](../frontend/src/components/) | 地图与下载面板，保留组件专属样式 |
 | [composables](../frontend/src/composables/) | Vue 状态、请求取消、播放调度和生命周期 |

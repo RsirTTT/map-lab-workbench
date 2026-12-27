@@ -45,7 +45,7 @@
               </label>
               <label>观测尺度 σ（米）
                 <input v-model.number="draft.sigmaMeters" type="number" min="0.01" max="500" step="any" required />
-                <small>越小越偏向近路</small>
+                <small>越小越偏向距离近的路段</small>
               </label>
               <label>转移尺度 β（米）
                 <input v-model.number="draft.betaMeters" type="number" min="0.01" max="500" step="any" required />
@@ -65,24 +65,24 @@
         <p v-else-if="match" class="muted">当前点未匹配到道路。</p>
         <div v-if="match?.candidates.length" class="match-candidates" :aria-busy="matching">
           <h3>候选道路 · {{ match.candidates.length }} <small>{{ matching ? '正在更新' : `依据最近 ${match.pointsUsed} 个点` }}</small></h3>
-          <ul aria-label="候选道路及相对概率">
+          <ul aria-label="候选道路及相对得分">
             <li v-for="candidate in match.candidates" :key="candidate.roadId"
               :class="{ 'candidate-selected': candidate.roadId === match.roadId }">
               <div class="candidate-line">
                 <strong>{{ candidate.roadName || '未命名道路' }}</strong>
                 <span>{{ formatCandidateProbability(candidate.probability) }}</span>
               </div>
-              <progress max="1" :value="candidate.probability" :aria-label="`道路 ${candidate.roadId} 的相对概率`" />
+              <progress max="1" :value="candidate.probability" :aria-label="`道路 ${candidate.roadId} 的相对得分`" />
               <small>
                 #{{ candidate.roadId }} · 偏移 {{ Math.round(candidate.offsetMeters) }} 米 ·
                 {{ candidate.roadId === match.roadId ? '选中' : candidate.reachable ? '候选' : '当前窗口无可达转移' }}
               </small>
             </li>
           </ul>
-          <p class="muted">百分比为当前窗口内的相对权重。</p>
+          <p class="muted">百分比为候选路段的相对得分，不能代表匹配准确率。</p>
         </div>
         <p v-else-if="!historyBusy && !historyError && !history.length && !fileBusy && !canPlay" class="muted">
-          从底部导入 TXT，或按 README 运行示例 SQL 后刷新。匹配前请用地图工具栏的下载按钮获取轨迹附近的路网。
+          点击底部「导入 TXT」，或按 README 导入示例轨迹后刷新。匹配前，请点击「图层」右侧的下载按钮获取轨迹附近的 OSM 路网。
         </p>
         <p v-else-if="!match && !matching && !matchError" class="muted">点击地图轨迹或拖动底部进度条，查看当前点的候选道路。</p>
       </template>

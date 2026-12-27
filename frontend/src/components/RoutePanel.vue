@@ -50,7 +50,7 @@
         <span>展开节点<strong>{{ route.result.expandedNodes }}</strong></span>
         <span>展开次数<strong>{{ route.result.expandedStates }}</strong></span>
       </div>
-      <p v-if="route.result.truncated">备选搜索已达计算上限，仅展示已确认的路线。</p>
+      <p v-if="route.result.truncated">备选搜索已达计算上限，仅显示已找到的路线。</p>
       <p v-if="route.options.length < route.maxRoutes">本次找到 {{ route.options.length }} 条不同路线。</p>
       <h3>途经道路 · {{ route.result.legs.length }} 段</h3>
       <p>吸附偏移　起点 {{ route.result.start.offsetMeters.toFixed(1) }} 米 · 终点 {{ route.result.end.offsetMeters.toFixed(1) }} 米</p>
@@ -63,7 +63,7 @@
       <p>搜索范围内读取 {{ route.result.appliedRules }} 条可用转向规则，跳过 {{ route.result.unsupportedRules }} 条复杂规则。</p>
     </template>
     <p v-else>依次点选起点、终点。选中上方位置框后可重新取点。请先下载覆盖起终点及周边的道路、转向限制。</p>
-    <p class="note">基于已下载的 OSM 路网规划。支持单行与常见节点转向限制，未覆盖全部通行规则，仅供调试。</p>
+    <p class="note">基于已下载的 OSM 路网规划。已考虑单行道和部分路口转向限制，仅供调试，请勿用于实际导航。</p>
   </section>
 </template>
 
