@@ -89,7 +89,9 @@ function toggle() {
   }
   collapsed.value = !collapsed.value
   selection.setVisible(!collapsed.value)
-  if (!collapsed.value) reveal()
+  if (!collapsed.value) {
+    reveal()
+  }
 }
 defineExpose({ toggle, collapsed })
 const categories = [{ id: 'roads', name: '道路与属性' }, ...overlays]
@@ -122,7 +124,11 @@ function draw() {
 }
 
 function clearResults() {
-  for (const row of results.value) if (row.file) URL.revokeObjectURL(row.file)
+  for (const row of results.value) {
+    if (row.file) {
+      URL.revokeObjectURL(row.file)
+    }
+  }
   results.value = []
 }
 
@@ -132,13 +138,21 @@ let poll
 async function monitor(id, signal) {
   try {
     const state = await getDownloadProgress(id, signal)
-    if (!signal.aborted && state.phase !== 'idle') progress.value = downloadProgress(state)
+    if (!signal.aborted && state.phase !== 'idle') {
+      progress.value = downloadProgress(state)
+    }
   } catch {
-    if (!signal.aborted) progress.value = { label: '进度暂不可用，正在等待下载结果' }
+    if (!signal.aborted) {
+      progress.value = { label: '进度暂不可用，正在等待下载结果' }
+    }
   }
-  if (!signal.aborted) setTimeout(() => {
-    if (!signal.aborted) monitor(id, signal)
-  }, 500)
+  if (!signal.aborted) {
+    setTimeout(() => {
+      if (!signal.aborted) {
+        monitor(id, signal)
+      }
+    }, 500)
+  }
 }
 
 async function download() {
@@ -154,13 +168,19 @@ async function download() {
       const request = downloadRoads(id, server.value, bounds.value, item.id)
       monitor(id, poll.signal)
       const result = await request
-      if (poll.signal.aborted) return
+      if (poll.signal.aborted) {
+        return
+      }
       const { inserted, updated, unchanged, skipped } = result
       const file = inserted + updated + unchanged > 0 ? URL.createObjectURL(new Blob([result.geojson], { type: 'application/geo+json' })) : null
       results.value.push({ ...item, inserted, updated, unchanged, skipped, file })
-      if (file) emit('imported', item.id)
+      if (file) {
+        emit('imported', item.id)
+      }
     } catch (error) {
-      if (poll.signal.aborted) return
+      if (poll.signal.aborted) {
+        return
+      }
       const errorText = error.status === 502 && error.message === '请求失败（502）'
         ? '网关未返回详情，请确认后端服务已启动后重试' : error.message
       results.value.push({ ...item, error: errorText })
@@ -188,43 +208,148 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:global(.road-box) { border: 2px solid #1564cf; background: #1564cf22; }
+:global(.road-box) {
+  border: 2px solid #1564cf;
+  background: #1564cf22;
+}
+
 .road-download {
-  margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
-.road-download header { display: flex; align-items: center; justify-content: space-between; font-size: .85rem; }
+
+.road-download header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .85rem;
+}
+
 .download-controls {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
-.download-controls label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.download-controls select, .download-controls .button { height: 34px; padding-block: 0; font-size: .85rem; }
-.download-controls > label, .download-controls .primary { grid-column: 1 / -1; }
+
+.download-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.download-controls select, .download-controls .button {
+  height: 34px;
+  padding-block: 0;
+  font-size: .85rem;
+}
+
+.download-controls > label, .download-controls .primary {
+  grid-column: 1 / -1;
+}
+
 .download-status {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px;
-  font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 8px;
+  font-size: .76rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
-.download-status small { width: 100%; font-size: inherit; }
-.road-progress { width: 100%; color: var(--accent); }
-.road-meter { height: 6px; margin: 6px 0; border-radius: 3px; background: #dce5ed; overflow: hidden; }
-.road-meter i { display: block; height: 100%; background: currentColor; transition: width .25s ease-out; }
+
+.download-status small {
+  width: 100%;
+  font-size: inherit;
+}
+
+.road-progress {
+  width: 100%;
+  color: var(--accent);
+}
+
+.road-meter {
+  height: 6px;
+  margin: 6px 0;
+  border-radius: 3px;
+  background: #dce5ed;
+  overflow: hidden;
+}
+
+.road-meter i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width .25s ease-out;
+}
+
 .road-meter.streaming {
   background: repeating-linear-gradient(115deg, #83b7e6 0 7px, #cee3f7 7px 14px);
-  background-size: 31px 100%; animation: road-stream .85s linear infinite;
+  background-size: 31px 100%;
+  animation: road-stream .85s linear infinite;
 }
-@keyframes road-stream { to { background-position: 31px 0; } }
+
+@keyframes road-stream {
+  to {
+    background-position: 31px 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .road-meter.streaming { animation: none; }
-  .road-meter i { transition: none; }
+  .road-meter.streaming {
+    animation: none;
+  }
+
+  .road-meter i {
+    transition: none;
+  }
 }
-.road-progress.complete { color: #087657; }
+
+.road-progress.complete {
+  color: #087657;
+}
+
 fieldset {
-  min-width: 0; width: 100%; grid-column: 1 / -1;
-  border: 1px solid var(--line); margin: 0; padding: 8px; gap: 8px; font-size: .8rem;
+  min-width: 0;
+  width: 100%;
+  grid-column: 1 / -1;
+  border: 1px solid var(--line);
+  margin: 0;
+  padding: 8px;
+  gap: 8px;
+  font-size: .8rem;
 }
-legend { color: var(--muted); padding: 0 4px; }
-.result { display: flex; flex-wrap: wrap; width: 100%; align-items: center; gap: 4px 10px; }
-.result b { color: var(--ink); }
-.result [role=alert] { color: #aa3023; }
-.download-status a:last-child { margin-left: auto; }
-.road-download button[aria-pressed=true] { border-color: #1564cf; color: #1564cf; }
+
+legend {
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.result b {
+  color: var(--ink);
+}
+
+.result [role=alert] {
+  color: #aa3023;
+}
+
+.download-status a:last-child {
+  margin-left: auto;
+}
+
+.road-download button[aria-pressed=true] {
+  border-color: #1564cf;
+  color: #1564cf;
+}
 </style>

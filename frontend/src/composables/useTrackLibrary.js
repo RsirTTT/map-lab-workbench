@@ -14,21 +14,32 @@ export function useTrackLibrary({ map, trackSamples, pointCount, fileBusy, reset
   const fileError = ref('')
   const badRowCount = ref(0)
   const badRows = ref([])
+  const historyRequest = latestRequest()
   const trackRequest = latestRequest()
 
   async function loadHistory() {
+    const signal = historyRequest.start()
     historyBusy.value = true
     historyError.value = ''
     try {
       const before = history.value.at(-1)?.id
-      const page = await listTracks(before)
+      const page = await listTracks(before, signal)
+      if (signal.aborted) {
+        return
+      }
       history.value.push(...page)
       hasMore.value = page.length === 50
-      if (selectedTrack.value === null && page.length) await selectHistory(page[0].id)
+      if (selectedTrack.value === null && page.length) {
+        await selectHistory(page[0].id)
+      }
     } catch (error) {
-      historyError.value = error.message
+      if (!signal.aborted) {
+        historyError.value = error.message
+      }
     } finally {
-      historyBusy.value = false
+      if (!signal.aborted) {
+        historyBusy.value = false
+      }
     }
   }
 
@@ -37,40 +48,58 @@ export function useTrackLibrary({ map, trackSamples, pointCount, fileBusy, reset
     return readTrack(track.name, (signal) => loadSamples(id, signal), 'history', id)
   }
 
-  async function readTrack(name, source, mode, id = null) {
-    const signal = trackRequest.start()
-    resetPlayback()
+  function clearPreview() {
     trackSamples.length = 0
-    fileName.value = name
-    selectedTrack.value = mode === 'import' ? -1 : id
     pointCount.value = 0
     badRowCount.value = 0
     badRows.value = []
+    map.value.clearTrack()
+  }
+
+  async function readTrack(name, source, mode, id = null) {
+    const signal = trackRequest.start()
+    resetPlayback()
+    clearPreview()
+    fileName.value = name
+    selectedTrack.value = mode === 'import' ? -1 : id
     fileBusy.value = true
     fileError.value = ''
-    map.value.clearTrack()
     try {
       const data = await source(signal)
       const batches = mode === 'history' ? savedBatches(data) : trackBatches(data, signal)
       await drawBatches(batches, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       if (pointCount.value === 0) {
         fileError.value = '没有可绘制的 GPS 点。'
         return
       }
       map.value.fitTrack()
-      if (mode === 'import') await saveTrack(name, signal)
+      if (mode === 'import') {
+        await saveTrack(name, signal)
+      }
     } catch (error) {
-      if (!signal.aborted) fileError.value = error.message
+      if (!signal.aborted) {
+        // 分批绘制时后续行仍可能解析失败，残缺轨迹不能参与回放或标注。
+        clearPreview()
+        selectedTrack.value = null
+        fileError.value = error.message
+      }
     } finally {
-      if (!signal.aborted) fileBusy.value = false
+      if (!signal.aborted) {
+        fileBusy.value = false
+      }
     }
   }
 
   async function drawBatches(batches, signal) {
+    // 断点可能落在批次末尾，下一批的第一个有效点也必须另起一段。
     let breakBefore = true
     for await (const rows of batches) {
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       map.value.appendTrack(rows)
       for (const { point } of rows) {
         if (point === null) {
@@ -86,7 +115,9 @@ export function useTrackLibrary({ map, trackSamples, pointCount, fileBusy, reset
       badRowCount.value += invalid.length
       badRows.value.push(...invalid.map(({ line }) => line).slice(0, 8 - badRows.value.length))
       pointCount.value += validCount
-      if (pointCount.value === validCount) map.value.fitTrack()
+      if (pointCount.value === validCount) {
+        map.value.fitTrack()
+      }
       await new Promise(requestAnimationFrame)
     }
   }
@@ -94,24 +125,33 @@ export function useTrackLibrary({ map, trackSamples, pointCount, fileBusy, reset
   async function saveTrack(name, signal) {
     try {
       const saved = await saveTrackSamples(name, trackSamples, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       history.value.unshift(saved)
       selectedTrack.value = saved.id
     } catch (error) {
-      if (!signal.aborted) fileError.value = '轨迹可回放，但保存失败。' + error.message
+      if (!signal.aborted) {
+        fileError.value = '轨迹可回放，但保存失败。' + error.message
+      }
     }
   }
 
   function chooseFile(event) {
     const input = event.target
     const file = input.files[0]
-    if (!file) return
+    if (!file) {
+      return
+    }
     importMenu.value.open = false
     input.value = ''
-    readTrack(file.name, () => file, 'import')
+    return readTrack(file.name, () => file, 'import')
   }
 
-  onScopeDispose(() => trackRequest.cancel())
+  onScopeDispose(() => {
+    historyRequest.cancel()
+    trackRequest.cancel()
+  })
 
   return {
     history, historyBusy, historyError, hasMore, selectedTrack, importMenu, fileName, fileError,

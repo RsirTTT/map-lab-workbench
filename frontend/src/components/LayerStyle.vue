@@ -37,18 +37,85 @@ defineEmits(['toggle'])
 </script>
 
 <style scoped>
-.swatch { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--accent); }
-.swatch:hover, .swatch[aria-expanded=true] { background: var(--tint); }
-.swatch i { width: 12px; height: 12px; border-width: 1px; }
-.swatch .point { border-radius: 50%; background: currentColor; }
-.swatch .line { width: 16px; height: 0; border-width: 2px 0 0; }
-.swatch .area { background: color-mix(in srgb, currentColor 30%, transparent); }
-.style-editor { grid-column: 1 / -1; padding: 8px 10px; border-radius: 4px; background: #f0f5fa; }
-.style-editor label { display: flex; align-items: center; gap: 8px; font-size: .8rem; min-height: 32px; }
-.style-editor input, .style-editor select { margin: 0 0 0 auto; min-height: 24px; height: 26px; padding: 1px; accent-color: var(--accent); }
-.style-editor input[type=color] { width: 50px; cursor: pointer; }
-.style-editor input[type=range] { flex: 1; }
-.style-editor output { width: 38px; text-align: right; }
-.style-editor select { width: 78px; }
-.style-editor button { font-size: .76rem; }
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+}
+
+.swatch:hover, .swatch[aria-expanded=true] {
+  background: var(--tint);
+}
+
+.swatch i {
+  width: 12px;
+  height: 12px;
+  border-width: 1px;
+}
+
+.swatch .point {
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.swatch .line {
+  width: 16px;
+  height: 0;
+  border-width: 2px 0 0;
+}
+
+.swatch .area {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.style-editor {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: #f0f5fa;
+}
+
+.style-editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .8rem;
+  min-height: 32px;
+}
+
+.style-editor input, .style-editor select {
+  margin: 0 0 0 auto;
+  min-height: 24px;
+  height: 26px;
+  padding: 1px;
+  accent-color: var(--accent);
+}
+
+.style-editor input[type=color] {
+  width: 50px;
+  cursor: pointer;
+}
+
+.style-editor input[type=range] {
+  flex: 1;
+}
+
+.style-editor output {
+  width: 38px;
+  text-align: right;
+}
+
+.style-editor select {
+  width: 78px;
+}
+
+.style-editor button {
+  font-size: .76rem;
+}
 </style>

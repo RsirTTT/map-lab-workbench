@@ -4,7 +4,7 @@
 
 | 步骤 | 入口 | 重点 |
 |---|---|---|
-| 1. 发送回放操作 | [RoadTrackPanel.vue](../frontend/src/views/RoadTrackPanel.vue) | 页面组合各模块，共享地图引用、采样点数组和可播放状态。普通回放时，单步通过 `moveTo` 调用 `pauseAndSeek`。 |
+| 1. 发送回放操作 | [RoadTrackPanel.vue](../frontend/src/views/RoadTrackPanel.vue) | [回放栏](../frontend/src/components/PlaybackBar.vue) 发送移动事件。页面的 `moveTo` 根据模式选择普通回放或人工标注，标注时只移动游标。 |
 | 2. 构造请求 | [usePlayback.js](../frontend/src/composables/usePlayback.js) | seek 更新游标，调用 [matchingWindow](../frontend/src/utils/track.js) 截取当前点及之前的点。遇到断点停止回溯。 |
 | 3. 接收输入 | [RoadMatchController.java](../backend/src/main/java/org/civicgis/controller/RoadMatchController.java) | 校验 [RoadMatch.Window](../backend/src/main/java/org/civicgis/dto/RoadMatch.java)，将请求交给服务。 |
 | 4. 取得路网 | [RoadMatchServiceImpl.java](../backend/src/main/java/org/civicgis/service/impl/RoadMatchServiceImpl.java) | recentWindow 剔除跨越过大跳点的历史。调用 [RoadMapper.matchingRoads](../backend/src/main/java/org/civicgis/mapper/RoadMapper.java)，按包围盒筛选可参与匹配的道路。 |
@@ -45,8 +45,8 @@ Vue 文件按 template、script setup、style scoped 排列。纯入口 App.vue 
 |---|---|
 | [api](../frontend/src/api/) | [HTTP 请求与错误处理](../frontend/src/api/http.js)、[路网和匹配](../frontend/src/api/roads.js)、[轨迹读写](../frontend/src/api/tracks.js)、[底图密钥、Google 会话与 Esri 影像验证](../frontend/src/api/basemaps.js) |
 | [views](../frontend/src/views/) | 工作台页面，组合地图、调参区和回放栏 |
-| [components](../frontend/src/components/) | 地图与下载面板，保留组件专属样式 |
-| [composables](../frontend/src/composables/) | Vue 状态、请求取消、播放调度和生命周期 |
+| [components](../frontend/src/components/) | 地图、下载、[要素详情](../frontend/src/components/FeatureDetails.vue)和回放等界面与各自的样式 |
+| [composables](../frontend/src/composables/) | Vue 状态、请求取消、播放调度和生命周期。[要素点选](../frontend/src/composables/useFeatureInspection.js)处理重叠要素、道路详情请求和高亮 |
 | [map](../frontend/src/map/) | OpenLayers 图层、底图适配与坐标处理 |
 | [utils](../frontend/src/utils/) | TXT 解析、匹配窗口、范围校验和格式化 |
 | [styles](../frontend/src/styles/) | 全局颜色、表单和通用按钮 |

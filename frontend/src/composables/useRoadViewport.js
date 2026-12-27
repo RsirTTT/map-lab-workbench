@@ -17,7 +17,9 @@ export function useRoadViewport() {
   function viewportChanged(value, follow = false) {
     extent.value = value
     const [w, s, e, n] = value
-    if (follow && coverage && w >= coverage[0] && s >= coverage[1] && e <= coverage[2] && n <= coverage[3]) return
+    if (follow && coverage && w >= coverage[0] && s >= coverage[1] && e <= coverage[2] && n <= coverage[3]) {
+      return
+    }
     roadsRequest.cancel()
     clearTimeout(debounce)
     coverage = null
@@ -47,11 +49,15 @@ export function useRoadViewport() {
     try {
       do {
         const page = await listRoads(bbox, after, signal)
-        if (signal.aborted) return
+        if (signal.aborted) {
+          return
+        }
         features.push(...page.features)
         after = page.nextCursor
       } while (after !== null && features.length < roadDisplayLimit)
-      if (after !== null) coverage = null
+      if (after !== null) {
+        coverage = null
+      }
       roads.value = features
     } catch (error) {
       if (!signal.aborted) {

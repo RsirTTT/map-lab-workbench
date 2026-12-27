@@ -80,7 +80,9 @@ const bounds = computed(() => continuousBounds(props.samples, props.pointNo))
 const valid = computed(() => status.value !== 'confirmed' || roads.value.length === 1)
 const dirty = computed(() => {
   const saved = record.value
-  if (!saved) return false
+  if (!saved) {
+    return false
+  }
   return (saved.version ? saved.status : 'confirmed') !== status.value ||
     (saved.version ? saved.note : '') !== note.value ||
     saved.roads.length !== roads.value.length ||
@@ -105,17 +107,25 @@ async function load() {
   error.value = ''
   try {
     const data = await getAnnotation(props.trackId, props.pointNo, signal)
-    if (!signal.aborted) restore(data)
+    if (!signal.aborted) {
+      restore(data)
+    }
   } catch (e) {
-    if (!signal.aborted) error.value = e.message
+    if (!signal.aborted) {
+      error.value = e.message
+    }
   } finally {
-    if (!signal.aborted) loading.value = false
+    if (!signal.aborted) {
+      loading.value = false
+    }
   }
 }
 
 function choose(key) {
   status.value = key
-  if (key !== 'confirmed') roads.value = []
+  if (key !== 'confirmed') {
+    roads.value = []
+  }
 }
 
 function startRange() {
@@ -134,15 +144,20 @@ function finishRange(end, result) {
   closeRange()
   message.value = '已新增 ' + result.inserted + ' 点，跳过 ' + result.skipped + ' 点'
   const next = Math.min(end, props.total - 1)
-  if (next === props.pointNo - 1) load()
-  else emit('move', next)
+  if (next === props.pointNo - 1) {
+    load()
+  } else {
+    emit('move', next)
+  }
 }
 
 const canCopy = computed(() => !batch.value && !saving.value && !dirty.value && record.value?.version === 0 &&
   props.pointNo > 1 && !props.samples[props.pointNo - 1].breakBefore)
 
 async function copyPrevious() {
-  if (!canCopy.value) return
+  if (!canCopy.value) {
+    return
+  }
   saving.value = true
   error.value = ''
   try {
@@ -161,7 +176,9 @@ async function copyPrevious() {
 
 function shortcut(event) {
   if (event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
-      event.target.closest('input, textarea, select, [contenteditable], dialog') || document.querySelector('dialog[open]')) return
+      event.target.closest('input, textarea, select, [contenteditable], dialog') || document.querySelector('dialog[open]')) {
+    return
+  }
   if (event.code === 'KeyC' && canCopy.value) {
     event.preventDefault()
     copyPrevious()
@@ -171,14 +188,20 @@ onMounted(() => window.addEventListener('keydown', shortcut))
 onScopeDispose(() => window.removeEventListener('keydown', shortcut))
 
 function toggleRoad(road) {
-  if (batch.value) return rangePanel.value?.select(road)
-  if (!record.value || saving.value) return
+  if (batch.value) {
+    return rangePanel.value?.select(road)
+  }
+  if (!record.value || saving.value) {
+    return
+  }
   status.value = 'confirmed'
   roads.value = toggleAnnotationRoad(roads.value, road)
 }
 
 async function save() {
-  if (saving.value || !valid.value) return
+  if (saving.value || !valid.value) {
+    return
+  }
   saving.value = true
   error.value = ''
   message.value = ''
@@ -198,18 +221,26 @@ async function persist(status, note, selected) {
   })
   restore(result)
   message.value = '已保存第 ' + props.pointNo + ' 点'
-  if (props.pointNo < props.total) emit('move', props.pointNo)
+  if (props.pointNo < props.total) {
+    emit('move', props.pointNo)
+  }
 }
 
 function discard() {
   return !dirty.value || window.confirm('放弃当前点未保存的标注？')
 }
 function exit() {
-  if (batch.value && !rangePanel.value?.canDiscard()) return
-  if (!saving.value && discard()) emit('exit')
+  if (batch.value && !rangePanel.value?.canDiscard()) {
+    return
+  }
+  if (!saving.value && discard()) {
+    emit('exit')
+  }
 }
 function reload() {
-  if (discard()) load()
+  if (discard()) {
+    load()
+  }
 }
 
 watch(() => [props.trackId, props.pointNo], load, { immediate: true })
@@ -218,17 +249,76 @@ defineExpose({ toggleRoad, exit })
 </script>
 
 <style scoped>
-.annotation, fieldset { display: grid; gap: 12px; min-width: 0; }
-header, .links, .road { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-fieldset { padding: 0; margin: 0; border: 0; }
-legend { margin-bottom: 8px; font-weight: 600; }
-.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.choices button { font-size: .85rem; padding-inline: 2px; }
-.choices button[aria-pressed="true"], .road { background: #edf5ff; color: #1456a0; border: 1px solid #73a9db; }
-.road { padding: 9px; text-align: left; overflow-wrap: anywhere; }
-.road small { display: block; color: #984000; }
-textarea { padding: 8px; resize: vertical; font: inherit; border: 1px solid var(--line); }
-.quick-actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px; }
-.quick-actions button { padding-inline: 3px; }
-.state { font-size: .85rem; }
+.annotation, fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+header, .links, .road {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.choices button {
+  font-size: .85rem;
+  padding-inline: 2px;
+}
+
+.choices button[aria-pressed="true"], .road {
+  background: #edf5ff;
+  color: #1456a0;
+  border: 1px solid #73a9db;
+}
+
+.road {
+  padding: 9px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.road small {
+  display: block;
+  color: #984000;
+}
+
+textarea {
+  padding: 8px;
+  resize: vertical;
+  font: inherit;
+  border: 1px solid var(--line);
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 6px;
+}
+
+.quick-actions button {
+  padding-inline: 3px;
+}
+
+.state {
+  font-size: .85rem;
+}
 </style>

@@ -13,7 +13,9 @@ for (const expected of [2200, 2500, 2800]) {
       for (const { point } of batch) {
         assert.ok(point)
         const time = Date.parse(point.timestamp)
-        if (count) assert.equal(time - last, 1000)
+        if (count) {
+          assert.equal(time - last, 1000)
+        }
         last = time
         count++
       }

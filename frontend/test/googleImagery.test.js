@@ -4,7 +4,9 @@ import { GoogleImagery } from '../src/map/googleImagery.js'
 
 function settled(source) {
   return new Promise(resolve => source.on('change', () => {
-    if (source.getState() !== 'loading') resolve(source.getState())
+    if (source.getState() !== 'loading') {
+      resolve(source.getState())
+    }
   }))
 }
 

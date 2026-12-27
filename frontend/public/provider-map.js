@@ -1,6 +1,8 @@
 // Runs inside the isolated basemap frame. Mode changes leave the camera untouched.
 window.addEventListener('message', function connect(event) {
-  if (event.source !== window.parent || !event.ports[0]) return
+  if (event.source !== window.parent || !event.ports[0]) {
+    return
+  }
   window.removeEventListener('message', connect)
   const port = event.ports[0]
   const { provider, key, securityCode } = event.data
@@ -14,15 +16,21 @@ window.addEventListener('message', function connect(event) {
     return new Promise((resolve, reject) => {
       if (amap) {
         window.AMap.convertFrom(points, 'gps', (status, result) => {
-          if (status === 'complete' && result?.locations?.length === points.length) resolve(result.locations)
-          else reject(new Error('conversion'))
+          if (status === 'complete' && result?.locations?.length === points.length) {
+            resolve(result.locations)
+          } else {
+            reject(new Error('conversion'))
+          }
         })
       } else {
         const sdk = window.BMapGL
         const inputs = points.map(([lon, lat]) => new sdk.Point(lon, lat))
         new sdk.Convertor().translate(inputs, 1, 5, (result) => {
-          if (result?.status === 0 && result.points?.length === points.length) resolve(result.points)
-          else reject(new Error('conversion'))
+          if (result?.status === 0 && result.points?.length === points.length) {
+            resolve(result.points)
+          } else {
+            reject(new Error('conversion'))
+          }
         })
       }
     })
@@ -32,7 +40,9 @@ window.addEventListener('message', function connect(event) {
     const current = ++revision
     try {
       const [center, east] = await convert(view.points)
-      if (current !== revision) return
+      if (current !== revision) {
+        return
+      }
       if (amap) {
         map.setZoomAndCenter(view.zoom, center, true)
       } else {
@@ -43,17 +53,27 @@ window.addEventListener('message', function connect(event) {
           map.centerAndZoom(center, view.zoom)
         }
         await loaded
-        if (current !== revision) return
+        if (current !== revision) {
+          return
+        }
         const pixels = Math.abs(map.pointToPixel(east).x - map.pointToPixel(center).x)
-        if (!Number.isFinite(pixels) || pixels <= 0) throw new Error('scale')
+        if (!Number.isFinite(pixels) || pixels <= 0) {
+          throw new Error('scale')
+        }
         const zoom = map.getZoom() + Math.log2(view.span / pixels)
         map.centerAndZoom(center, zoom, { noAnimation: true })
       }
-      if (amap) await loaded
-      if (current !== revision) return
+      if (amap) {
+        await loaded
+      }
+      if (current !== revision) {
+        return
+      }
       port.postMessage({ ready: view.id })
     } catch {
-      if (current === revision) fail()
+      if (current === revision) {
+        fail()
+      }
     }
   }
 
@@ -65,7 +85,9 @@ window.addEventListener('message', function connect(event) {
         map.setLayers([street])
       } else {
         satellite ??= new window.AMap.TileLayer.Satellite()
-        if (mode === 'hybrid') roadNet ??= new window.AMap.TileLayer.RoadNet()
+        if (mode === 'hybrid') {
+          roadNet ??= new window.AMap.TileLayer.RoadNet()
+        }
         map.setLayers(mode === 'hybrid' ? [satellite, roadNet] : [satellite])
       }
     } else {
@@ -84,7 +106,9 @@ window.addEventListener('message', function connect(event) {
         loaded = new Promise(resolve => map.on('complete', resolve))
       }
       port.onmessage = ({ data }) => {
-        if (!data.mode) return sync(data)
+        if (!data.mode) {
+          return sync(data)
+        }
         try {
           setMode(data.mode)
         } catch {
@@ -96,7 +120,9 @@ window.addEventListener('message', function connect(event) {
       fail()
     }
   }
-  if (amap) window._AMapSecurityConfig = { securityJsCode: securityCode }
+  if (amap) {
+    window._AMapSecurityConfig = { securityJsCode: securityCode }
+  }
   const script = document.createElement('script')
   script.onerror = fail
   script.src = amap

@@ -11,8 +11,12 @@ test('分类下载沿用范围，图层可独立关闭，旧响应不会恢复�
   t.mock.method(globalThis, 'fetch', async (path, options) => {
     const url = new URL(path, 'http://localhost')
     calls.push(url)
-    if (options.method === 'POST') return Response.json({})
-    if (url.searchParams.get('category') === 'traffic') await new Promise(resolve => { release = resolve })
+    if (options.method === 'POST') {
+      return Response.json({})
+    }
+    if (url.searchParams.get('category') === 'traffic') {
+      await new Promise(resolve => { release = resolve })
+    }
     return Response.json({ type: 'FeatureCollection', truncated: false, features: [{
       type: 'Feature', id: 'node/1', properties: { tags: { amenity: 'fuel' } },
       geometry: { type: 'Point', coordinates: [121.004,31.01] },

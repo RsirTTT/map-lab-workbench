@@ -58,7 +58,9 @@ test('AMap uses GPS conversion, ignores stale results and reports failures', asy
   await flush()
   assert.deepEqual(centers, ['new'])
   assert.equal(replies[0].ready, 2)
-  for (const mode of ['satellite', 'hybrid', 'street']) port.onmessage({ data: { mode } })
+  for (const mode of ['satellite', 'hybrid', 'street']) {
+    port.onmessage({ data: { mode } })
+  }
   assert.deepEqual(layers, [['Satellite'], ['Satellite', 'RoadNet'], ['TileLayer']])
   assert.deepEqual(centers, ['new'])
   assert.equal(callbacks.length, 2)
@@ -90,7 +92,9 @@ test('Baidu uses two WGS84 points and adjusts native scale', async () => {
   } })
   await flush()
   assert.equal(new URL(script.src).hostname, 'api.map.baidu.com')
-  for (const mode of ['satellite', 'hybrid', 'street']) port.onmessage({ data: { mode } })
+  for (const mode of ['satellite', 'hybrid', 'street']) {
+    port.onmessage({ data: { mode } })
+  }
   assert.deepEqual(types, [2, 2, 1])
   assert.deepEqual(zooms, [15, 16])
   assert.equal(replies[0].ready, 1)

@@ -4,7 +4,9 @@ import { trackBatches } from '../src/utils/track.js'
 
 async function collect(blob, batchSize = 100) {
   const batches = []
-  for await (const rows of trackBatches(blob, new AbortController().signal, batchSize)) batches.push(rows)
+  for await (const rows of trackBatches(blob, new AbortController().signal, batchSize)) {
+    batches.push(rows)
+  }
   return batches
 }
 

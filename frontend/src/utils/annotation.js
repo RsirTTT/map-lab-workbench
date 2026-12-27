@@ -2,8 +2,12 @@
 export function continuousBounds(samples, pointNo) {
   let min = pointNo
   let max = pointNo
-  while (min > 1 && !samples[min - 1].breakBefore) min--
-  while (max < samples.length && !samples[max].breakBefore) max++
+  while (min > 1 && !samples[min - 1].breakBefore) {
+    min--
+  }
+  while (max < samples.length && !samples[max].breakBefore) {
+    max++
+  }
   return { min, max }
 }
 
@@ -11,8 +15,12 @@ export const MAX_RANGE = 500
 
 export function dragRange(start, end, part, delta, { min, max }) {
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
-  if (part === 'start') return [clamp(start + delta, Math.max(min, end - MAX_RANGE + 1), end), end]
-  if (part === 'end') return [start, clamp(end + delta, start, Math.min(max, start + MAX_RANGE - 1))]
+  if (part === 'start') {
+    return [clamp(start + delta, Math.max(min, end - MAX_RANGE + 1), end), end]
+  }
+  if (part === 'end') {
+    return [start, clamp(end + delta, start, Math.min(max, start + MAX_RANGE - 1))]
+  }
   const shift = clamp(delta, min - start, max - end)
   return [start + shift, end + shift]
 }

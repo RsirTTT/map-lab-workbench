@@ -65,13 +65,17 @@ function position(point) {
 }
 
 function begin(event, part) {
-  if (saving.value || event.button !== 0 || !event.isPrimary) return
+  if (saving.value || event.button !== 0 || !event.isPrimary) {
+    return
+  }
   event.currentTarget.setPointerCapture(event.pointerId)
   drag = { id: event.pointerId, x: event.clientX, part, start: start.value, end: end.value }
 }
 
 function move(event) {
-  if (!drag || drag.id !== event.pointerId || saving.value) return
+  if (!drag || drag.id !== event.pointerId || saving.value) {
+    return
+  }
   const delta = Math.round((event.clientX - drag.x) * (props.bounds.max - props.bounds.min) / scale.value.clientWidth)
   const next = dragRange(drag.start, drag.end, drag.part, delta, props.bounds)
   start.value = next[0]
@@ -79,7 +83,9 @@ function move(event) {
 }
 
 function step(event, part) {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    return
+  }
   event.preventDefault()
   const delta = event.key === 'ArrowRight' ? 1 : -1
   const next = dragRange(start.value, end.value, part, delta, props.bounds)
@@ -96,25 +102,35 @@ function refresh() {
   preview.value = null
   error.value = ''
   emit('range', valid.value ? [start.value, end.value] : null)
-  if (!valid.value) return
+  if (!valid.value) {
+    return
+  }
   timer = setTimeout(async () => {
     try {
       const result = await previewRange(props.trackId, start.value, end.value, signal)
-      if (!signal.aborted) preview.value = result
+      if (!signal.aborted) {
+        preview.value = result
+      }
     } catch (e) {
-      if (!signal.aborted) error.value = e.message
+      if (!signal.aborted) {
+        error.value = e.message
+      }
     }
   }, 150)
 }
 
 function select(value) {
-  if (saving.value) return
+  if (saving.value) {
+    return
+  }
   road.value = road.value?.id === value.id ? null : value
   emit('selection', road.value ? [road.value.id] : [])
 }
 
 async function submit() {
-  if (!valid.value || !road.value || !count.value || saving.value) return
+  if (!valid.value || !road.value || !count.value || saving.value) {
+    return
+  }
   saving.value = true
   error.value = ''
   try {
@@ -131,7 +147,9 @@ function canDiscard() {
   return !saving.value && ((!road.value && !note.value) || window.confirm('放弃未保存的区间标注？'))
 }
 function cancel() {
-  if (canDiscard()) emit('cancel')
+  if (canDiscard()) {
+    emit('cancel')
+  }
 }
 
 watch([start, end], refresh, { immediate: true })
@@ -143,24 +161,122 @@ defineExpose({ select, canDiscard })
 </script>
 
 <style scoped>
-fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
-legend { margin-bottom: 10px; font-weight: 600; }
-p { margin: 0; }
-.points { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; }
-.points span { line-height: 34px; font-size: .85rem; white-space: nowrap; }
-.slider { display: grid; align-items: center; height: 20px; background: linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat; }
-.scale { position: relative; margin: 0 40px; }
+fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.points span {
+  line-height: 34px;
+  font-size: .85rem;
+  white-space: nowrap;
+}
+
+.slider {
+  display: grid;
+  align-items: center;
+  height: 20px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat;
+}
+
+.scale {
+  position: relative;
+  margin: 0 40px;
+}
+
 /* 预留两端各 24px 和中间 32px，选区只有一个点时三个拖动位置也不重叠。 */
-.selection { position: absolute; transform: translateY(-50%); display: flex; margin-inline: -40px; touch-action: none; user-select: none; }
-.selection::before { content: ""; position: absolute; inset: 14.5px 12px; border-radius: 2px; background: var(--accent); pointer-events: none; }
-.selection button { position: relative; height: 32px; border: none; padding: 0; background: transparent; touch-action: none; }
-.handle { flex: 0 0 24px; cursor: ew-resize; }
-.handle::before { content: ""; position: absolute; inset: 8px 7px; border: 2px solid var(--accent); border-radius: 4px; background: white; }
-.handle:hover::before, .handle:active::before { background: var(--tint); }
-.band { flex: 1; cursor: grab; }
-.band:active { cursor: grabbing; }
-.selection button:focus-visible { z-index: 1; }
-input { min-width: 0; width: 100%; }
-.summary { font-weight: 600; color: #00685f; }
-textarea { font: inherit; padding: 8px; resize: vertical; border: 1px solid var(--line); }
+.selection {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  margin-inline: -40px;
+  touch-action: none;
+  user-select: none;
+}
+
+.selection::before {
+  content: "";
+  position: absolute;
+  inset: 14.5px 12px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.selection button {
+  position: relative;
+  height: 32px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.handle {
+  flex: 0 0 24px;
+  cursor: ew-resize;
+}
+
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: 8px 7px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: white;
+}
+
+.handle:hover::before, .handle:active::before {
+  background: var(--tint);
+}
+
+.band {
+  flex: 1;
+  cursor: grab;
+}
+
+.band:active {
+  cursor: grabbing;
+}
+
+.selection button:focus-visible {
+  z-index: 1;
+}
+
+input {
+  min-width: 0;
+  width: 100%;
+}
+
+.summary {
+  font-weight: 600;
+  color: #00685f;
+}
+
+textarea {
+  font: inherit;
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid var(--line);
+}
 </style>

@@ -50,15 +50,69 @@ function jump(direction) {
 </script>
 
 <style scoped>
-.evaluation { flex: none; display: grid; gap: 5px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .86rem; font-variant-numeric: tabular-nums; }
-.line { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.counts { background: #f2f6fa; padding: 6px; font-size: .81rem; }
-.link-button { padding: 4px 0; font-size: .82rem; }
-summary { cursor: pointer; font-size: .77rem; color: var(--muted); }
-p { margin: 0; overflow-wrap: anywhere; }
-strong { color: var(--accent); font-size: 1rem; }
-small { color: var(--muted); }
-b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: white; }
-.wrong { background: #c21433; }
-.missed { background: #995000; }
+.evaluation {
+  flex: none;
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.counts {
+  background: #f2f6fa;
+  padding: 6px;
+  font-size: .81rem;
+}
+
+.link-button {
+  padding: 4px 0;
+  font-size: .82rem;
+}
+
+summary {
+  cursor: pointer;
+  font-size: .77rem;
+  color: var(--muted);
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+strong {
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+small {
+  color: var(--muted);
+}
+
+b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: white;
+}
+
+.wrong {
+  background: #c21433;
+}
+
+.missed {
+  background: #995000;
+}
 </style>

@@ -61,12 +61,10 @@ test('A* 按需请求备选，切换结果同步显示里程和路线，清空�
   })
   planner.pick(start)
   planner.pick(end)
-  route.algorithm = 'ASTAR'
-  route.maxRoutes = 2
-  route.strategy = 'YEN'
+  planner.configure({ algorithm: 'ASTAR', maxRoutes: 2, strategy: 'YEN' })
   await planner.plan()
   assert.equal(route.result.meters, 10)
-  route.selected = 1
+  planner.selectOption(1)
   assert.equal(route.result.meters, 16)
   const layer = createRouteLayer()
   layer.draw(route)
@@ -74,4 +72,28 @@ test('A* 按需请求备选，切换结果同步显示里程和路线，清空�
   planner.clear()
   assert.equal(route.result, null)
   assert.equal(route.algorithm, 'ASTAR')
+})
+
+test('切换取点状态保留规划，修改单个参数取消未完成请求并保留其余参数', async t => {
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const planner = scope.run(useRoutePlan)
+  const { route } = planner
+  planner.pick(start)
+  planner.pick(end)
+  planner.configure({ strategy: 'YEN' })
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ meters: 10, alternatives: [] }))
+  await planner.plan()
+  planner.togglePicking('end')
+  assert.equal(route.picking, 'end')
+  assert.equal(route.result.meters, 10)
+  planner.togglePicking('end')
+  assert.equal(route.picking, null)
+  const pending = planner.plan()
+  planner.configure({ maxRoutes: 2 })
+  await pending
+  assert.equal(route.result, null)
+  assert.equal(route.busy, false)
+  assert.equal(route.strategy, 'YEN')
+  assert.equal(route.maxRoutes, 2)
 })

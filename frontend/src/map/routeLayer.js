@@ -19,16 +19,24 @@ export function createRouteLayer() {
 
   function draw(route) {
     source.clear()
-    if (!route) return
-    for (const option of route.options) {
-      if (option !== route.result) line(option.path, [{ color: '#fff', width: 7 }, { color: '#687b97', width: 4 }])
+    if (!route) {
+      return
     }
-    if (route.result) line(route.result.path, [
-      { color: '#fff', width: 9 }, { color: '#1248b3', width: 6 }, { color: '#308afa', width: 3 },
-    ])
+    for (const option of route.options) {
+      if (option !== route.result) {
+        line(option.path, [{ color: '#fff', width: 7 }, { color: '#687b97', width: 4 }])
+      }
+    }
+    if (route.result) {
+      line(route.result.path, [
+        { color: '#fff', width: 9 }, { color: '#1248b3', width: 6 }, { color: '#308afa', width: 3 },
+      ])
+    }
     for (const key of ['start', 'end']) {
       const point = route[key]
-      if (!point) continue
+      if (!point) {
+        continue
+      }
       const first = key === 'start'
       const color = first ? '#08765c' : '#b63732'
       if (route.result) {
@@ -50,7 +58,9 @@ export function createRouteLayer() {
   }
 
   function fit(map) {
-    if (!source.isEmpty()) map.getView().fit(source.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 18, duration: 220 })
+    if (!source.isEmpty()) {
+      map.getView().fit(source.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 18, duration: 220 })
+    }
   }
   return { layer, draw, fit }
 }

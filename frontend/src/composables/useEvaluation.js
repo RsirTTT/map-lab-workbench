@@ -27,7 +27,9 @@ export function useEvaluation(selectedTrack, trackSamples, matchingSettings) {
     progress.value = '正在读取标注…'
     try {
       const rows = await getReferences(selectedTrack.value, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       const valid = rows.filter(row => row.roadId !== null)
       const errors = []
       let missed = 0
@@ -36,19 +38,31 @@ export function useEvaluation(selectedTrack, trackSamples, matchingSettings) {
         progress.value = '正在评估 ' + (i + 1) + ' / ' + valid.length
         const points = matchingWindow(trackSamples, row.pointNo - 1, windowSize)
         const { roadId } = await matchRoads({ points, ...settings }, signal)
-        if (signal.aborted) return
-        if (roadId !== null && !Number.isSafeInteger(roadId)) throw new Error('匹配结果缺少有效路段编号')
-        if (roadId === null) missed++
-        if (row.roadId !== roadId) errors.push({ pointNo: row.pointNo, expected: row.roadId, actual: roadId })
+        if (signal.aborted) {
+          return
+        }
+        if (roadId !== null && !Number.isSafeInteger(roadId)) {
+          throw new Error('匹配结果缺少有效路段编号')
+        }
+        if (roadId === null) {
+          missed++
+        }
+        if (row.roadId !== roadId) {
+          errors.push({ pointNo: row.pointNo, expected: row.roadId, actual: roadId })
+        }
       }
       report.value = {
         total: valid.length, correct: valid.length - errors.length, missed,
         review: rows.length - valid.length, errors,
       }
     } catch (e) {
-      if (!signal.aborted) error.value = e.message
+      if (!signal.aborted) {
+        error.value = e.message
+      }
     } finally {
-      if (!signal.aborted) progress.value = ''
+      if (!signal.aborted) {
+        progress.value = ''
+      }
     }
   }
 

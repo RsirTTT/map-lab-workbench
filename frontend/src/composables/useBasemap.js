@@ -2,6 +2,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import TileLayer from 'ol/layer/Tile.js'
 import OSM from 'ol/source/OSM.js'
 import XYZ from 'ol/source/XYZ.js'
+import { latestRequest } from '../api/http.js'
 import { basemapKey } from '../api/basemaps.js'
 import { mountProvider } from '../map/providerMap.js'
 import { EsriImagery } from '../map/esriImagery.js'
@@ -36,10 +37,14 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
   })
 
   streetSource.on('tileloaderror', () => {
-    if (backdrop.getSource() === streetSource) tileFailed.value = true
+    if (backdrop.getSource() === streetSource) {
+      tileFailed.value = true
+    }
   })
   imagerySource.on('tileloaderror', () => {
-    if (backdrop.getSource() === imagerySource) tileFailed.value = true
+    if (backdrop.getSource() === imagerySource) {
+      tileFailed.value = true
+    }
   })
 
   const backdrop = new TileLayer({ source: streetSource, preload: 0 })
@@ -73,7 +78,7 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
   const saved = ref(false)
   const keyBusy = ref(false)
   const keyError = ref('')
-  let keyRevision = 0
+  const keyRequest = latestRequest()
   const preference = 'civic.basemap'
 
   function remember(kind) {
@@ -81,12 +86,16 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
   }
 
   function cancelKey() {
-    if (keyBusy.value) return
+    if (keyBusy.value) {
+      return
+    }
     keyDialog.value.close()
     providerKey.value = ''
     securityCode.value = ''
     keyError.value = ''
-    if (providerStatus.value === 'idle') basemapKind.value = previousKind
+    if (providerStatus.value === 'idle') {
+      basemapKind.value = previousKind
+    }
   }
 
   async function updateKey(method) {
@@ -95,7 +104,9 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
     if (method === 'PUT') {
       const valid = provider === 'esri' ? /^[A-Za-z0-9._-]{1,2048}$/ : /^[A-Za-z0-9_-]{1,256}$/
       credentials = { key: providerKey.value.trim() }
-      if (provider === 'amap') credentials.securityCode = securityCode.value.trim()
+      if (provider === 'amap') {
+        credentials.securityCode = securityCode.value.trim()
+      }
       if (!Object.values(credentials).every(value => valid.test(value))) {
         keyError.value = provider === 'esri'
           ? '请从 ArcGIS 直接复制完整密钥，保留点号和下划线，不要加入空格或反斜杠。'
@@ -103,23 +114,37 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
         return
       }
     }
-    const revision = ++keyRevision
+    const signal = keyRequest.start()
     keyBusy.value = true
     keyError.value = ''
     try {
-      const result = await basemapKey(provider, method, credentials)
-      if (revision !== keyRevision) return
-      if (method === 'GET') credentials = result
+      const result = await basemapKey(provider, method, credentials, signal)
+      if (signal.aborted) {
+        return
+      }
+      if (method === 'GET') {
+        credentials = result
+      }
       saved.value = Boolean(credentials)
     } catch {
-      if (!keyDialog.value.open) keyDialog.value.showModal()
+      // 切换底图或卸载后，旧请求不能再弹出密钥窗口。
+      if (signal.aborted) {
+        return
+      }
+      if (!keyDialog.value.open) {
+        keyDialog.value.showModal()
+      }
       keyError.value = '无法读写数据库中的密钥，请检查服务后重试。'
       return
     } finally {
-      keyBusy.value = false
+      if (!signal.aborted) {
+        keyBusy.value = false
+      }
     }
     if (!credentials && method === 'GET') {
-      if (!keyDialog.value.open) keyDialog.value.showModal()
+      if (!keyDialog.value.open) {
+        keyDialog.value.showModal()
+      }
       return
     }
     keyDialog.value.close()
@@ -138,8 +163,12 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
       const map = getMap()
       map.getView().setRotation(0)
       providerMap = mountProvider(mapFrame.value, map, { provider, key, securityCode: code }, status => {
-        if (status === 'error') return providerFailed()
-        if (providerStatus.value !== 'ready') showBasemap('none')
+        if (status === 'error') {
+          return providerFailed()
+        }
+        if (providerStatus.value !== 'ready') {
+          showBasemap('none')
+        }
         providerStatus.value = 'ready'
       })
       return
@@ -147,7 +176,9 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
     const source = provider === 'esri' ? new EsriImagery(key) : new GoogleImagery(key)
     satelliteSource = source
     source.on('change', () => {
-      if (source !== satelliteSource) return
+      if (source !== satelliteSource) {
+        return
+      }
       if (source.getState() === 'error') {
         providerFailed()
       } else if (source.getState() === 'ready' && providerStatus.value === 'loading') {
@@ -156,12 +187,16 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
       }
     })
     source.on('tileloaderror', () => {
-      if (source === satelliteSource) tileFailed.value = true
+      if (source === satelliteSource) {
+        tileFailed.value = true
+      }
     })
   }
 
   watch(providerMode, mode => {
-    if (!providerMap || providerStatus.value !== 'ready') return
+    if (!providerMap || providerStatus.value !== 'ready') {
+      return
+    }
     providerMap.setMode(mode)
     roadLayer.setStyle(mode === 'street' ? roadStyle : imageryRoadStyle)
     roadLayer.setVisible(showRoads.value || localHybrid())
@@ -169,17 +204,26 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
   })
 
   watch(providerStatus, status => {
-    if (status === 'ready') remember(basemapKind.value)
+    if (status === 'ready') {
+      remember(basemapKind.value)
+    }
   })
 
   watch(basemapKind, (kind, previous) => {
-    if (!providers[previous]) previousKind = previous
+    keyRequest.cancel()
+    keyBusy.value = false
+    if (!providers[previous]) {
+      previousKind = previous
+    }
     showBasemap(providers[kind] ? previousKind : kind)
     clearProvider()
     saved.value = false
     keyError.value = ''
-    if (providers[kind]) updateKey('GET')
-    else remember(kind)
+    if (providers[kind]) {
+      updateKey('GET')
+    } else {
+      remember(kind)
+    }
   })
   function disconnect() {
     keyDialog.value.close()
@@ -189,12 +233,14 @@ export function useBasemap({ getMap, roadLayer, roadNames, roadStyle, imageryRoa
   function restoreBasemap() {
     try {
       const last = localStorage.getItem(preference)
-      if (Object.hasOwn(providers, last) || ['imagery', 'none'].includes(last)) basemapKind.value = last
+      if (Object.hasOwn(providers, last) || ['imagery', 'none'].includes(last)) {
+        basemapKind.value = last
+      }
     } catch { /* 浏览器禁用存储时使用默认街道底图 */ }
   }
 
   onBeforeUnmount(() => {
-    keyRevision++
+    keyRequest.cancel()
     clearProvider()
   })
 

@@ -1,5 +1,5 @@
 <template>
-  <section class="map-shell" aria-label="道路与轨迹地图" @keydown.esc="closeRoad">
+  <section class="map-shell" aria-label="道路与轨迹地图" @keydown.esc="closeDetails">
     <div class="map-top">
       <div class="map-layers" aria-label="地图图层">
         <label class="basemap-picker"><span>底图</span>
@@ -95,39 +95,13 @@
     </div>
     <div ref="mapFrame" class="map-frame" :class="{ 'provider-active': providerStatus === 'ready' && ['amap', 'baidu'].includes(basemapKind) }">
       <div ref="target" class="map" :class="{ picking: route?.picking }" tabindex="0" aria-label="二维轨迹地图，可用方向键平移，按住 Shift 点击可查看重叠要素" />
-      <section v-if="roadInfo" class="road-info" :class="{ left: roadInfo.left }" aria-label="地图要素详情" aria-live="polite">
-        <button type="button" aria-label="关闭要素详情" @click="closeRoad">×</button>
-        <select v-if="choices.length > 1" aria-label="选择重叠要素" :value="roadInfo.index"
-          @change="inspectChoice(Number($event.target.value))">
-          <option v-for="(item, i) in choices" :key="item.key" :value="i">{{ item.label }}</option>
-        </select>
-        <p v-if="roadInfo.error" role="alert">{{ roadInfo.error }}</p>
-        <template v-else-if="roadInfo.rows">
-          <h3>{{ roadInfo.title }}</h3>
-          <dl><template v-for="([label, value], i) in roadInfo.rows" :key="i">
-            <dt>{{ label }}</dt><dd>{{ value }}</dd>
-          </template></dl>
-        </template>
-        <template v-else-if="roadInfo.detail">
-          <h3>{{ roadInfo.detail.name || '未命名道路' }}</h3>
-          <dl>
-            <dt>OSM 编号</dt><dd>{{ roadInfo.detail.id }}</dd>
-            <dt>道路类型</dt><dd>{{ roadTypes[roadInfo.detail.highway] || roadInfo.detail.highway }}</dd>
-            <dt>通行方向</dt><dd>{{ directions[roadInfo.detail.oneway] || '未标注' }}</dd>
-            <dt>路段全长</dt><dd>{{ roadInfo.detail.lengthMeters.toFixed(1) }} 米</dd>
-            <dt>快照日期</dt><dd>{{ roadInfo.detail.snapshotAt.slice(0, 10) }}</dd>
-            <dt>几何节点</dt><dd>{{ roadInfo.detail.nodeCount }} 个</dd>
-          </dl>
-          <small v-if="!roadInfo.tags">旧样本缺少完整标签，可下载此区域补充。</small>
-        </template>
-        <p v-else>正在读取道路…</p>
-        <details v-if="roadInfo.tags" :key="choices[roadInfo.index].key">
-          <summary>全部 OSM 标签（{{ Object.keys(roadInfo.tags).length }}）</summary>
-          <dl><template v-for="(value, key) in roadInfo.tags" :key="key">
-            <dt>{{ key }}</dt><dd>{{ value }}</dd>
-          </template></dl>
-        </details>
-      </section>
+      <FeatureDetails
+        v-if="featureDetails"
+        :info="featureDetails"
+        :choices="choices"
+        @close="closeDetails"
+        @select="inspectChoice"
+      />
     </div>
     <div class="map-footer">
       <div v-if="route" class="map-legend">
@@ -154,14 +128,15 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import FeatureDetails from './FeatureDetails.vue'
+import { useFeatureInspection } from '../composables/useFeatureInspection.js'
 import { useBasemap } from '../composables/useBasemap.js'
 import { createTrackLayers } from '../map/createTrackLayers.js'
-import { createOverlay, defaultStyle, featureInfo, groups, layerStroke, overlayStyle, overlays, restriction } from '../map/osmFeatures.js'
+import { createOverlay, defaultStyle, groups, layerStroke, overlayStyle, overlays, restriction } from '../map/osmFeatures.js'
 import MapCategories from './MapCategories.vue'
 import RoadDownload from './RoadDownload.vue'
 import Map from 'ol/Map.js'
 import View from 'ol/View.js'
-import Feature from 'ol/Feature.js'
 import GeoJSON from 'ol/format/GeoJSON.js'
 import VectorLayer from 'ol/layer/Vector.js'
 import { ATTRIBUTION as OSM_ATTRIBUTION } from 'ol/source/OSM.js'
@@ -170,9 +145,7 @@ import { createRouteLayer } from '../map/routeLayer.js'
 import { fromLonLat, toLonLat, transformExtent } from 'ol/proj.js'
 import { defaults as defaultControls } from 'ol/control/defaults.js'
 import ScaleLine from 'ol/control/ScaleLine.js'
-import { Circle, Fill, Stroke, Style, Text } from 'ol/style.js'
-import { latestRequest } from '../api/http.js'
-import { getRoad } from '../api/roads.js'
+import { Fill, Stroke, Style, Text } from 'ol/style.js'
 import { defaultView } from '../map/defaultView.js'
 
 const { center, zoom } = defaultView(import.meta.env)
@@ -184,13 +157,17 @@ const props = defineProps({
   markedRoads: { type: Array, required: true },
   roads: { type: Object, default: null },
 })
-const emit = defineEmits(["rules-imported", "route-point", "extent", "mark-road", "track-select", "inspect-error", "roads-imported"])
+const emit = defineEmits([
+  'rules-imported', 'route-point', 'extent', 'mark-road', 'track-select', 'inspect-error', 'roads-imported',
+])
 const target = ref(null)
 const downloadOpen = ref(false)
 const downloadPanel = ref(null)
 const mapHint = ref(null)
 function showMapHint(event) {
-  if (event.pointerType === 'touch') return
+  if (event.pointerType === 'touch') {
+    return
+  }
   const { left, width, bottom } = event.currentTarget.getBoundingClientRect()
   mapHint.value = {
     text: event.currentTarget.getAttribute('aria-label'),
@@ -207,9 +184,12 @@ const hintEvents = {
 }
 
 function toggleDownload() {
-  closeRoad()
-  if (downloadOpen.value) downloadPanel.value.toggle()
-  else downloadOpen.value = true
+  closeDetails()
+  if (downloadOpen.value) {
+    downloadPanel.value.toggle()
+  } else {
+    downloadOpen.value = true
+  }
 }
 const layerMenu = ref(null)
 function positionLayers(event) {
@@ -238,22 +218,28 @@ let viewBounds
 const displayed = computed({
   get: () => showRoads.value || localHybrid() ? ['roads', ...visibleOverlays.value] : visibleOverlays.value,
   set(ids) {
-    if (!props.annotating && !localHybrid()) showRoads.value = ids.includes('roads')
+    if (!props.annotating && !localHybrid()) {
+      showRoads.value = ids.includes('roads')
+    }
     for (const item of extraLayers) {
       const visible = ids.includes(item.id)
-      if (visible !== visibleOverlays.value.includes(item.id)) item.update(viewBounds, visible, true)
+      if (visible !== visibleOverlays.value.includes(item.id)) {
+        item.update(viewBounds, visible, true)
+      }
     }
     visibleOverlays.value = ids.filter(id => id !== 'roads')
   },
 })
 
 function imported(id) {
-  if (id === 'restriction') emit('rules-imported')
+  if (id === 'restriction') {
+    emit('rules-imported')
+  }
   if (id !== 'roads') {
     extraLayers.find(item => item.id === id).refresh(viewBounds)
     return
   }
-  closeRoad()
+  closeDetails()
   emit('roads-imported')
 }
 
@@ -272,7 +258,9 @@ const roadNames = new VectorLayer({
   source: roadSource, visible: false, declutter: true,
   style: feature => {
     const name = feature.get('name')
-    if (!name) return
+    if (!name) {
+      return
+    }
     return new Style({ text: new Text({
       text: name, placement: 'line', font: '12px sans-serif',
       fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#233343', width: 3 }),
@@ -286,77 +274,10 @@ watch(layerStyles.value.roads, settings => {
   imageryRoadStyle[0].setStroke(layerStroke({ ...settings, size: settings.size + 2, color: '#fcfcf1cc' }))
   roadLayer.changed()
 })
-const roadInfo = ref(null)
-const roadRequest = latestRequest()
-const pickedSource = new VectorSource({ wrapX: false })
-const pickedLayer = new VectorLayer({
-  source: pickedSource,
-  style: [
-    new Style({ stroke: new Stroke({ color: '#fff', width: 9 }) }),
-    new Style({
-      stroke: new Stroke({ color: '#1564cf', width: 6 }),
-      fill: new Fill({ color: '#1564cf24' }),
-      image: new Circle({ radius: 9, stroke: new Stroke({ color: '#1564cf', width: 3 }), fill: new Fill({ color: '#ffffff40' }) }),
-    }),
-  ],
-})
-const roadTypes = {
-  trunk: '快速干道', primary: '主要道路', secondary: '次要道路', tertiary: '三级道路',
-  residential: '居住区道路', service: '服务道路', unclassified: '普通道路', living_street: '生活街道',
-  trunk_link: '快速干道连接线', primary_link: '主要道路连接线', secondary_link: '次要道路连接线',
-  tertiary_link: '三级道路连接线',
-}
-const directions = { yes: '正向单行', '1': '正向单行', true: '正向单行', '-1': '反向单行', no: '双向' }
 
-// 保留命中的原始要素，切换重叠项时无需重新点图。
-let choices = []
-function closeRoad() {
-  roadRequest.cancel()
-  pickedSource.clear()
-  roadInfo.value = null
-  choices = []
-}
-
-function inspectFeatures(event) {
-  closeRoad()
-  const seen = new Set()
-  map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
-    const road = layer === roadLayer || layer === matchLayer
-    const type = feature.getGeometry().getType()
-    if (road && type !== 'LineString') return
-    const key = (road ? 'roads' : feature.get('category')) + ':' + feature.getId()
-    if (seen.has(key)) return
-    seen.add(key)
-    const name = road ? '道路' : overlays.find(item => item.id === feature.get('category')).name
-    const priority = road && event.originalEvent.shiftKey ? -1 : ['Point', 'LineString', 'Polygon'].indexOf(type)
-    choices.push({ feature, road, key, priority, label: name + ' · ' + feature.getId() })
-  }, {
-    layerFilter: layer => layer === roadLayer || layer === matchLayer || extraLayers.some(item => item.layer === layer),
-    hitTolerance: 5,
-  })
-  if (!choices.length) return
-  choices.sort((a, b) => a.priority - b.priority)
-  inspectChoice(0, event.pixel[0] > map.getSize()[0] / 2)
-}
-
-async function inspectChoice(index, left = roadInfo.value.left) {
-  const { feature, road } = choices[index]
-  roadRequest.cancel()
-  pickedSource.clear()
-  pickedSource.addFeature(new Feature(feature.getGeometry()))
-  if (!road) {
-    roadInfo.value = { left, index, ...featureInfo(feature) }
-    return
-  }
-  const signal = roadRequest.start()
-  roadInfo.value = { left, index }
-  try {
-    const detail = await getRoad(feature.getId(), signal)
-    if (!signal.aborted) roadInfo.value = { left, index, detail, tags: detail.tagsJson ? JSON.parse(detail.tagsJson) : null }
-  } catch (error) {
-    if (!signal.aborted) roadInfo.value = { left, index, error: error.message }
-  }
-}
+const {
+  info: featureDetails, choices, pickedLayer, closeDetails, inspectFeatures, inspectChoice, highlight,
+} = useFeatureInspection({ roadLayer, matchLayer, extraLayers })
 
 let map
 const {
@@ -366,7 +287,7 @@ const {
 } = useBasemap({ getMap: () => map, roadLayer, roadNames, roadStyle, imageryRoadStyle, showRoads })
 
 function clearTrack() {
-  closeRoad()
+  closeDetails()
   clearFeatures()
 }
 
@@ -375,14 +296,24 @@ function showTrackPosition(index, mode) {
 }
 
 const planned = createRouteLayer()
-watch(() => props.route, value => {
-  closeRoad()
-  planned.draw(value)
-}, { deep: true })
+// 只监听会改变图形的字段，切换取点模式时无需遍历整条路线。
+watch([
+  () => props.route,
+  () => props.route?.start,
+  () => props.route?.end,
+  () => props.route?.options,
+  () => props.route?.selected,
+], () => {
+  closeDetails()
+  planned.draw(props.route)
+})
+watch(() => props.route?.picking, closeDetails)
 
 function selectFeature(event) {
   if (props.route) {
-    if (!props.route.picking || event.originalEvent.shiftKey) return inspectFeatures(event)
+    if (!props.route.picking || event.originalEvent.shiftKey) {
+      return inspectFeatures(map, event)
+    }
     const [lon, lat] = toLonLat(event.coordinate)
     emit('route-point', { lon, lat })
     return
@@ -391,7 +322,9 @@ function selectFeature(event) {
     const road = map.forEachFeatureAtPixel(event.pixel, feature => feature, {
       layerFilter: layer => layer === roadLayer, hitTolerance: 6,
     })
-    if (road) emit('mark-road', { id: road.getId(), name: road.get('name') })
+    if (road) {
+      emit('mark-road', { id: road.getId(), name: road.get('name') })
+    }
     return
   }
   if (!event.originalEvent.shiftKey && props.evaluationErrors?.length) {
@@ -399,14 +332,16 @@ function selectFeature(event) {
       layerFilter: layer => layer === errorLayer, hitTolerance: 2,
     })
     if (error) {
-      closeRoad()
+      closeDetails()
       emit('inspect-error', error.get('index'))
       return
     }
   }
   const hit = map.hasFeatureAtPixel(event.pixel, { layerFilter: (layer) => layer === trackLayer, hitTolerance: 8 })
-  if (!hit || event.originalEvent.shiftKey) return inspectFeatures(event)
-  closeRoad()
+  if (!hit || event.originalEvent.shiftKey) {
+    return inspectFeatures(map, event)
+  }
+  closeDetails()
   emit('track-select', nearestIndex(event.coordinate))
 }
 
@@ -416,27 +351,28 @@ function fitTrack() {
 
 function syncExtent() {
   const size = map.getSize()
-  if (!size?.[0] || !size[1]) return
+  if (!size?.[0] || !size[1]) {
+    return
+  }
   const [w, s, e, n] = transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326')
   viewBounds = [Math.max(-180, w), Math.max(-85.05112878, s), Math.min(180, e), Math.min(85.05112878, n)]
   emit('extent', viewBounds)
   for (const item of extraLayers) {
-    if (visibleOverlays.value.includes(item.id)) item.update(viewBounds, true)
+    if (visibleOverlays.value.includes(item.id)) {
+      item.update(viewBounds, true)
+    }
   }
 }
 function reset() {
   map.getView().animate({ center: fromLonLat(center), zoom: zoom, duration: 220 })
 }
 function highlightAnnotations() {
-  pickedSource.clear()
-  for (const id of props.markedRoads) {
-    const road = roadSource.getFeatureById(id)
-    if (road) pickedSource.addFeature(new Feature(road.getGeometry()))
-  }
+  const roads = props.markedRoads.map(id => roadSource.getFeatureById(id)).filter(Boolean)
+  highlight(roads)
 }
 
 watch(() => props.annotating, active => {
-  closeRoad()
+  closeDetails()
   if (active) {
     showRoads.value = true
     showTrack.value = true
@@ -445,11 +381,15 @@ watch(() => props.annotating, active => {
 watch(() => props.markedRoads, highlightAnnotations)
 watch(() => props.markedRange, showRange)
 watch(() => props.evaluationErrors, errors => {
-  if (errors?.length) showTrack.value = true
+  if (errors?.length) {
+    showTrack.value = true
+  }
   showErrors(errors)
 })
 watch([showRoads, showTrack, visibleOverlays], () => {
-  if (roadInfo.value) closeRoad()
+  if (featureDetails.value) {
+    closeDetails()
+  }
 })
 watch(showRoads, (value) => roadLayer.setVisible(value))
 watch(() => showTrack.value && !props.route, value => {
@@ -461,8 +401,12 @@ watch(() => showTrack.value && !props.route, value => {
 })
 watch(() => props.roads, (collection) => {
   roadSource.clear()
-  if (collection) roadSource.addFeatures(reader.readFeatures(collection))
-  if (props.annotating) highlightAnnotations()
+  if (collection) {
+    roadSource.addFeatures(reader.readFeatures(collection))
+  }
+  if (props.annotating) {
+    highlightAnnotations()
+  }
 }, { immediate: true })
 
 onMounted(() => {
@@ -482,136 +426,407 @@ onMounted(() => {
   restoreBasemap()
 })
 onBeforeUnmount(() => {
-  closeRoad()
+  closeDetails()
   extraLayers.forEach(item => item.cancel())
   map?.setTarget(undefined)
 })
 
 function openDownload() {
-  if (!downloadOpen.value || downloadPanel.value?.collapsed) toggleDownload()
+  if (!downloadOpen.value || downloadPanel.value?.collapsed) {
+    toggleDownload()
+  }
 }
 defineExpose({ fitRoute: () => planned.fit(map), openDownload, appendTrack, clearTrack, fitTrack, showTrackPosition, showRoadMatch })
 </script>
 
 <style scoped>
-.map-layers label { display: flex; align-items: center; gap: 7px; }
-.map-legend i { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
-.map-shell {
-  display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--radius); border: 1px solid #b6c2cf;
-  background: #edf2f6; isolation: isolate;
-}
-.map-frame { overflow: hidden; flex: 1; min-height: 0; position: relative; }
-.map-frame :deep(.provider-frame) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-.map.picking { cursor: crosshair; }
-.map { position: relative; height: 100%; }
-.provider-active .map :deep(.ol-attribution) { top: 4px; bottom: auto; }
-.provider-active .map :deep(.ol-scale-line) { bottom: 58px; }
-.provider-active .map :deep(.ol-zoom) { bottom: 84px; }
-.road-info {
-  position: absolute; top: 10px; right: 10px; width: min(232px, calc(100% - 20px));
-  max-height: calc(100% - 54px); overflow: auto; padding: 12px; background: var(--paper);
-  border: 1px solid var(--line); border-top: 3px solid #1564cf; border-radius: 4px;
-  box-shadow: 0 3px 14px #13294336; font-size: .83rem;
-}
-.road-info.left { left: 10px; right: auto; }
-.road-info button { float: right; background: transparent; border: 0; color: var(--muted); font-size: 20px; line-height: 1; }
-.road-info select { width: calc(100% - 32px); margin-bottom: 8px; font-size: .8rem; }
-.road-info h3 { overflow-wrap: anywhere; }
-.road-info dl { display: grid; grid-template-columns: auto 1fr; gap: 6px; margin: 10px 0 0; }
-.road-info dt { color: var(--muted); }
-.road-info dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.map-top, .map-footer {
-  display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; padding: 8px 12px;
-  background: #f9fafc;
-}
-.map-top {
-  container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) 34px;
-  gap: 8px; border-bottom: 1px solid var(--line);
-}
-.map-top .download-trigger[aria-expanded=true] { color: var(--accent); background: var(--tint); border-color: var(--accent); }
-.map-top .map-icon { width: 34px; height: 34px; padding: 0; }
-.map-layers {
-  display: flex; align-items: center; gap: 8px; white-space: nowrap;
-  overflow-x: auto; scrollbar-width: none; padding-block: 3px; margin-block: -3px;
-}
-.map-layers > * { flex: none; }
-.map-layers .button { height: 34px; padding-block: 0; }
-.map-hint {
-  position: fixed; z-index: 20; pointer-events: none; transform: translateX(-50%);
-  padding: 5px 9px; color: #fff; background: #263849; border-radius: 4px;
-  font-size: .78rem; white-space: nowrap;
-}
-#map-layer-menu {
-  position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(270px, calc(100vw - 16px));
-  padding: 6px; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
-  border-radius: 5px; box-shadow: 0 4px 16px #13294326; font-size: .85rem; white-space: normal; overflow: auto;
-}
-#map-layer-menu label { min-height: 34px; padding: 0 8px; cursor: pointer; border-radius: 3px; }
-#map-layer-menu label:hover { background: var(--tint); }
-#map-layer-menu small { display: block; color: var(--muted); padding: 0 8px 5px; }
-.layer-switches:has(:popover-open) [popovertarget] { color: var(--accent); border-color: var(--accent); }
-.layer-switches { display: flex; align-items: center; gap: 8px; }
-@container (max-width: 690px) {
-  .basemap-picker span { display: none; }
-}
-@container (max-width: 590px) {
-  .map-layers, .layer-switches { gap: 5px; }
+.map-layers label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
-.map-footer { border-top: 1px solid var(--line); }
-.map-legend { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-.map-top button { padding-inline: 8px; }
-.map-layers .basemap-picker select { width: auto; height: 34px; padding: 3px 6px; }
+.map-legend i {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.map-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid #b6c2cf;
+  background: #edf2f6;
+  isolation: isolate;
+}
+
+.map-frame {
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.map-frame :deep(.provider-frame) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.map.picking {
+  cursor: crosshair;
+}
+
+.map {
+  position: relative;
+  height: 100%;
+}
+
+.provider-active .map :deep(.ol-attribution) {
+  top: 4px;
+  bottom: auto;
+}
+
+.provider-active .map :deep(.ol-scale-line) {
+  bottom: 58px;
+}
+
+.provider-active .map :deep(.ol-zoom) {
+  bottom: 84px;
+}
+
+.map-top, .map-footer {
+  display: flex;
+  gap: 10px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #f9fafc;
+}
+
+.map-top {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.map-top .download-trigger[aria-expanded=true] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+
+.map-top .map-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.map-layers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+
+.map-layers > * {
+  flex: none;
+}
+
+.map-layers .button {
+  height: 34px;
+  padding-block: 0;
+}
+
+.map-hint {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  color: #fff;
+  background: #263849;
+  border-radius: 4px;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+
+#map-layer-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 16px));
+  padding: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: 0 4px 16px #13294326;
+  font-size: .85rem;
+  white-space: normal;
+  overflow: auto;
+}
+
+#map-layer-menu label {
+  min-height: 34px;
+  padding: 0 8px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+#map-layer-menu label:hover {
+  background: var(--tint);
+}
+
+#map-layer-menu small {
+  display: block;
+  color: var(--muted);
+  padding: 0 8px 5px;
+}
+
+.layer-switches:has(:popover-open) [popovertarget] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.layer-switches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@container (max-width: 690px) {
+  .basemap-picker span {
+    display: none;
+  }
+}
+
+@container (max-width: 590px) {
+  .map-layers, .layer-switches {
+    gap: 5px;
+  }
+}
+
+.map-footer {
+  border-top: 1px solid var(--line);
+}
+
+.map-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.map-top button {
+  padding-inline: 8px;
+}
+
+.map-layers .basemap-picker select {
+  width: auto;
+  height: 34px;
+  padding: 3px 6px;
+}
+
 .key-dialog {
-  width: clamp(304px, 29%, 390px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px);
-  margin: auto; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius);
-  color: var(--ink); background: var(--paper); box-shadow: 0 8px 32px #13294333;
+  width: clamp(304px, 29%, 390px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 8px 32px #13294333;
 }
-.key-dialog::backdrop { background: #14273d30; }
-.key-dialog form { display: grid; gap: 14px; font-size: .85rem; }
-.key-dialog header, .key-dialog footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.key-dialog header { justify-content: space-between; }
-.key-dialog header a { color: var(--accent); }
-.key-dialog small { line-height: 1.6; }
-.key-dialog footer { justify-content: end; border-top: 1px solid var(--line); padding-top: 12px; }
-.key-actions { display: flex; justify-content: space-between; gap: 8px; }
-.key-actions button:last-child { color: #a13526; }
+
+.key-dialog::backdrop {
+  background: #14273d30;
+}
+
+.key-dialog form {
+  display: grid;
+  gap: 14px;
+  font-size: .85rem;
+}
+
+.key-dialog header, .key-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.key-dialog header {
+  justify-content: space-between;
+}
+
+.key-dialog header a {
+  color: var(--accent);
+}
+
+.key-dialog small {
+  line-height: 1.6;
+}
+
+.key-dialog footer {
+  justify-content: end;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.key-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.key-actions button:last-child {
+  color: #a13526;
+}
+
 @media (max-width: 760px), (max-height: 490px) {
-  .key-dialog { width: 370px; }
+  .key-dialog {
+    width: 370px;
+  }
 }
-.map-legend { font-size: .75rem; }
-.map-legend span { display: flex; gap: 5px; align-items: center; }
-.map-legend .road-dot { background: #244f62; }
-.map-legend .track-dot { background: #bf3b8b; }
-.tile-warning { margin: 0; font-size: .75rem; }
-.tile-warning { color: #6a481b; }
+
+.map-legend {
+  font-size: .75rem;
+}
+
+.map-legend span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.map-legend .road-dot {
+  background: #244f62;
+}
+
+.map-legend .track-dot {
+  background: #bf3b8b;
+}
+
+.tile-warning {
+  margin: 0;
+  font-size: .75rem;
+}
+
+.tile-warning {
+  color: #6a481b;
+}
+
 .map :deep(.ol-zoom) {
-  top: auto; bottom: 72px; left: 12px; background: #f7f9fcb8;
+  top: auto;
+  bottom: 72px;
+  left: 12px;
+  background: #f7f9fcb8;
 }
-.map :deep(.ol-zoom button) { width: 28px; height: 28px; background: #fffffff0; color: var(--accent); }
+
+.map :deep(.ol-zoom button) {
+  width: 28px;
+  height: 28px;
+  background: #fffffff0;
+  color: var(--accent);
+}
+
 .map :deep(.ol-scale-line) {
-  top: auto; bottom: 46px; left: 12px; background: #f4f8fbc9;
+  top: auto;
+  bottom: 46px;
+  left: 12px;
+  background: #f4f8fbc9;
 }
-.map :deep(.ol-scale-line-inner) { border-color: #586f85; color: #243e56; }
-.map :deep(.ol-attribution) { max-width: calc(100% - 16px); white-space: normal; }
-.map :deep(.ol-attribution ul) { overflow-wrap: anywhere; }
+
+.map :deep(.ol-scale-line-inner) {
+  border-color: #586f85;
+  color: #243e56;
+}
+
+.map :deep(.ol-attribution) {
+  max-width: calc(100% - 16px);
+  white-space: normal;
+}
+
+.map :deep(.ol-attribution ul) {
+  overflow-wrap: anywhere;
+}
+
 .map-legend .road-dot, .map-legend .candidate-dot, .map-legend .match-dot {
-  width: 16px; height: 4px; border-radius: 1px; border: none;
+  width: 16px;
+  height: 4px;
+  border-radius: 1px;
+  border: none;
 }
-.map-legend .playback-dot { background: #f5ad30; }
-.map-legend .candidate-dot { background: #ef475f; border: 1px solid #751a2b; }
-.map-legend .search-ring-symbol { width: 11px; height: 11px; border: 2px dashed #1855a4; }
-.map-legend .match-dot { background: #76f5b2; border: 1px solid #123933; }
-.road-info details { margin-top: 10px; overflow-wrap: anywhere; }
-.road-info summary { cursor: pointer; color: #1564cf; }
+
+.map-legend .playback-dot {
+  background: #f5ad30;
+}
+
+.map-legend .candidate-dot {
+  background: #ef475f;
+  border: 1px solid #751a2b;
+}
+
+.map-legend .search-ring-symbol {
+  width: 11px;
+  height: 11px;
+  border: 2px dashed #1855a4;
+}
+
+.map-legend .match-dot {
+  background: #76f5b2;
+  border: 1px solid #123933;
+}
+
 @media (max-width: 760px), (max-height: 490px) {
-  .map-frame { flex: none; height: clamp(215px, calc(100dvh - 460px), 480px); }
+  .map-frame {
+    flex: none;
+    height: clamp(215px, calc(100dvh - 460px), 480px);
+  }
 }
+
 @media (max-width: 440px) {
-  .map-top, .map-footer { gap: 5px; padding: 7px; }
-  .map-top > .button { min-height: 30px; font-size: .78rem; }
-  .map-legend { gap: 5px 9px; }
+  .map-top, .map-footer {
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .map-top > .button {
+    min-height: 30px;
+    font-size: .78rem;
+  }
+
+  .map-legend {
+    gap: 5px 9px;
+  }
 }
-.map-top button { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.map-top svg { flex: none; }
+
+.map-top button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.map-top svg {
+  flex: none;
+}
 </style>

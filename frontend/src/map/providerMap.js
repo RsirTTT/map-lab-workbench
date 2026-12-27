@@ -4,7 +4,9 @@ export function viewport(view, provider, id) {
   const origin = view.getCenter()
   const points = [toLonLat(origin)]
   const span = 256
-  if (provider === 'baidu') points.push(toLonLat([origin[0] + view.getResolution() * span, origin[1]]))
+  if (provider === 'baidu') {
+    points.push(toLonLat([origin[0] + view.getResolution() * span, origin[1]]))
+  }
   return { points, zoom: view.getZoom(), span, id }
 }
 
@@ -36,7 +38,9 @@ export function mountProvider(container, map, credentials, onStatus) {
   let anchor
   let pending
   function follow() {
-    if (!anchor) return
+    if (!anchor) {
+      return
+    }
     const camera = map.getView()
     const [x, y] = camera.getCenter()
     const resolution = camera.getResolution()
@@ -45,9 +49,15 @@ export function mountProvider(container, map, credentials, onStatus) {
     frame.style.transform = `rotate(${camera.getRotation()}rad) translate(${dx}px,${dy}px) scale(${anchor.resolution / resolution})`
   }
   port1.onmessage = ({ data }) => {
-    if (closed) return
-    if (data === 'error') return onStatus('error')
-    if (data?.ready !== id) return
+    if (closed) {
+      return
+    }
+    if (data === 'error') {
+      return onStatus('error')
+    }
+    if (data?.ready !== id) {
+      return
+    }
     clearTimeout(timer)
     anchor = pending
     follow()
@@ -56,7 +66,9 @@ export function mountProvider(container, map, credentials, onStatus) {
   }
   frame.onload = () => {
     frame.onload = null
-    if (closed) return
+    if (closed) {
+      return
+    }
     frame.contentWindow.postMessage({ ...credentials, view: view() }, '*', [port2])
     map.on('postrender', follow)
     map.on('moveend', sync)

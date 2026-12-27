@@ -1,7 +1,7 @@
 import { api, query } from './http.js'
 
-export function listTracks(before) {
-  return api(before === undefined ? '/tracks' : '/tracks?' + query({ before }))
+export function listTracks(before, signal) {
+  return api(before === undefined ? '/tracks' : '/tracks?' + query({ before }), { signal })
 }
 
 export function loadSamples(id, signal) {

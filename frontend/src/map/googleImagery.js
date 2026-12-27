@@ -10,10 +10,14 @@ export class GoogleImagery extends Google {
   async fetchSessionToken(url, config) {
     try {
       const response = await requestGoogleSession(url, config)
-      if (this.disposed || !response.ok) throw new Error()
+      if (this.disposed || !response.ok) {
+        throw new Error()
+      }
       const data = await response.json()
       if (this.disposed || !data.session || !(data.expiry * 1000 > Date.now() + 60000)
-          || !data.tileWidth || !data.tileHeight) throw new Error()
+          || !data.tileWidth || !data.tileHeight) {
+        throw new Error()
+      }
       return Response.json(data)
     } catch {
       return new Response(null, { status: 503 })

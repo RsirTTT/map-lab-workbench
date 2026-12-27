@@ -10,10 +10,17 @@ test('底图密钥随请求体写入，重新读取与删除不携带密钥', as
     assert.equal(options.cache, 'no-store')
     assert.equal(options.redirect, 'error')
     assert.equal(options.headers['X-Map-Client'], 'local')
-    if (options.method === 'PUT') stored = JSON.parse(options.body)
-    else assert.equal(options.body, undefined)
-    if (options.method === 'DELETE') stored = null
-    if (options.method === 'GET' && stored) return Response.json(stored)
+    if (options.method === 'PUT') {
+      stored = JSON.parse(options.body)
+    } else {
+      assert.equal(options.body, undefined)
+    }
+    if (options.method === 'DELETE') {
+      stored = null
+    }
+    if (options.method === 'GET' && stored) {
+      return Response.json(stored)
+    }
     return new Response(null, { status: 204 })
   })
   assert.equal(await basemapKey('amap'), null)

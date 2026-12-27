@@ -65,7 +65,9 @@ test('无标注不请求匹配，切换轨迹丢弃迟到响应', async t => {
 test('匹配失败时不把部分结果作为准确率', async t => {
   const responses = [[{ pointNo: 1, roadId: 1 }, { pointNo: 2, roadId: 1 }], { roadId: 1 }]
   const { run, report, error } = setup(t, async () => {
-    if (!responses.length) throw new Error('中断')
+    if (!responses.length) {
+      throw new Error('中断')
+    }
     return Response.json(responses.shift())
   })
   await run()

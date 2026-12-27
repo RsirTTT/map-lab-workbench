@@ -18,9 +18,10 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
   let playbackTimer
   let pendingStep
 
-  function pausePlayback({  }) {
+  function pausePlayback() {
     clearTimeout(playbackTimer)
     pendingStep = null
+    // 使正在等待匹配结果的旧回放失效，防止暂停后又自动前进。
     playbackRun += 1
     playing.value = false
   }
@@ -36,7 +37,9 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
       const { windowSize, radiusMeters, sigmaMeters, betaMeters } = matchingSettings.value
       const points = matchingWindow(trackSamples, index, windowSize)
       const result = await matchRoads({ points, radiusMeters, sigmaMeters, betaMeters }, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       match.value = result
       map.value.showRoadMatch(result)
     } catch (error) {
@@ -46,13 +49,17 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
         map.value.showRoadMatch(null)
       }
     } finally {
-      if (!signal.aborted) matching.value = false
+      if (!signal.aborted) {
+        matching.value = false
+      }
     }
   }
 
   function schedulePlaybackStep() {
     clearTimeout(playbackTimer)
-    if (!pendingStep) return
+    if (!pendingStep) {
+      return
+    }
     const { index, run, since } = pendingStep
     const delay = Math.max(0, 300 / playbackRate.value - (performance.now() - since))
     playbackTimer = setTimeout(() => {
@@ -63,14 +70,18 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
 
   watch(playbackRate, schedulePlaybackStep)
   watch(followTrack, enabled => {
-    if (enabled && playing.value) map.value.showTrackPosition(currentPoint.value, 'center')
+    if (enabled && playing.value) {
+      map.value.showTrackPosition(currentPoint.value, 'center')
+    }
   })
 
   async function playbackStep(index, run) {
     await seek(index)
-    if (run !== playbackRun) return
+    if (run !== playbackRun) {
+      return
+    }
     if (index === pointCount.value - 1) {
-      pausePlayback({  })
+      pausePlayback()
       return
     }
     pendingStep = { index: index + 1, run, since: performance.now() }
@@ -78,30 +89,37 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
   }
 
   function startPlayback(index = currentPoint.value) {
-    if (!canPlay.value) return
-    pausePlayback({  })
+    if (!canPlay.value) {
+      return
+    }
+    pausePlayback()
     playing.value = true
     playbackStep(index, playbackRun)
   }
 
   function togglePlayback() {
-    if (playing.value) pausePlayback({  })
-    else startPlayback(currentPoint.value === pointCount.value - 1 ? 0 : currentPoint.value)
+    if (playing.value) {
+      pausePlayback()
+    } else {
+      startPlayback(currentPoint.value === pointCount.value - 1 ? 0 : currentPoint.value)
+    }
   }
 
   function applyMatchingSettings() {
     matchingSettings.value = { ...draft.value }
-    if (canPlay.value) pauseAndSeek(currentPoint.value)
+    if (canPlay.value) {
+      pauseAndSeek(currentPoint.value)
+    }
   }
 
   function pauseAndSeek(index) {
-    pausePlayback({  })
+    pausePlayback()
     seek(index)
   }
 
   // 标注时只移动原始 GPS 游标，禁止迟到的匹配结果重新绘制推荐道路。
   function inspectPoint(index) {
-    pausePlayback({})
+    pausePlayback()
     matchRequest.cancel()
     matching.value = false
     match.value = null
@@ -112,7 +130,7 @@ export function usePlayback({ map, trackSamples, pointCount, canPlay }) {
   }
 
   function resetPlayback() {
-    pausePlayback({  })
+    pausePlayback()
     matchRequest.cancel()
     matching.value = false
     match.value = null

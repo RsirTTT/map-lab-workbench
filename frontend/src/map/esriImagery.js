@@ -15,7 +15,9 @@ export class EsriImagery extends XYZ {
     checkEsriTile(this.getTileUrlFunction()([0, 0, 0]), signal)
       .catch(() => false)
       .then(ok => {
-        if (!this.disposed) this.setState(ok ? 'ready' : 'error')
+        if (!this.disposed) {
+          this.setState(ok ? 'ready' : 'error')
+        }
       })
   }
 

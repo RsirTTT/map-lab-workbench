@@ -49,7 +49,10 @@ const labels = {
 }
 
 function featureKind(tags) {
-  const kind = tags.restriction || tags.amenity || tags.highway || tags.shop || tags.tourism || tags.leisure || tags.healthcare || tags.railway || tags.public_transport || tags.traffic_calming || tags.traffic_sign || tags.waterway || tags.natural || tags.building
+  const kind = tags.restriction || tags.amenity || tags.highway || tags.shop ||
+    tags.tourism || tags.leisure || tags.healthcare || tags.railway ||
+    tags.public_transport || tags.traffic_calming || tags.traffic_sign ||
+    tags.waterway || tags.natural || tags.building
   return labels[kind] || kind
 }
 
@@ -60,7 +63,9 @@ export function featureInfo(feature) {
   const geometry = feature.getGeometry()
   const kind = featureKind(tags)
   const rows = [['图层', layer.name], ['OSM 编号', feature.getId()]]
-  if (kind) rows.push(['类型', kind])
+  if (kind) {
+    rows.push(['类型', kind])
+  }
   if (geometry.getType() === 'Point') {
     const location = toLonLat(geometry.getCoordinates()).map(value => value.toFixed(6)).join(', ')
     rows.push([feature.getId().startsWith('node/') ? '经纬度' : '代表点', location])
@@ -70,12 +75,16 @@ export function featureInfo(feature) {
     rows.push(['约占地', getArea(geometry).toFixed(1) + ' 平方米'])
   }
   for (const [key, title] of [['opening_hours', '营业时间'], ['operator', '运营方'], ['building:levels', '楼层']]) {
-    if (tags[key]) rows.push([title, tags[key]])
+    if (tags[key]) {
+      rows.push([title, tags[key]])
+    }
   }
   if (category === 'restriction') {
     const roles = { from: '驶入', via: '途经', to: '驶出' }
     for (const member of feature.get('members')) {
-      if (roles[member.role]) rows.push([roles[member.role], member.type + '/' + member.ref])
+      if (roles[member.role]) {
+        rows.push([roles[member.role], member.type + '/' + member.ref])
+      }
     }
   }
   return { title: tags['name:zh'] || tags.name || kind || layer.name, rows, tags }
@@ -83,8 +92,12 @@ export function featureInfo(feature) {
 
 export function defaultStyle(item) {
   const { id, color } = item
-  if (lines.some(line => line.id === id)) return { kind: 'line', color, size: 2, dashed: id === 'rail' }
-  if (areas.some(area => area.id === id)) return { kind: 'area', color, border: color, size: 1, transparency: 80 }
+  if (lines.some(line => line.id === id)) {
+    return { kind: 'line', color, size: 2, dashed: id === 'rail' }
+  }
+  if (areas.some(area => area.id === id)) {
+    return { kind: 'area', color, border: color, size: 1, transparency: 80 }
+  }
   return { kind: 'point', color, size: 5 }
 }
 
@@ -94,7 +107,9 @@ export function layerStroke({ color, size, dashed }) {
 
 export function overlayStyle(name, settings) {
   const { kind, size, color, border, transparency } = settings
-  if (kind === 'line') return new Style({ stroke: layerStroke(settings) })
+  if (kind === 'line') {
+    return new Style({ stroke: layerStroke(settings) })
+  }
   if (kind === 'area') {
     const alpha = Math.round(255 * (100 - transparency) / 100).toString(16).padStart(2, '0')
     return new Style({ fill: new Fill({ color: color + alpha }), stroke: new Stroke({ color: border, width: size }) })
@@ -102,7 +117,9 @@ export function overlayStyle(name, settings) {
   const image = new Circle({ radius: size, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 1.6 }) })
   const dot = new Style({ image })
   return (feature, resolution) => {
-    if (resolution > 2) return dot
+    if (resolution > 2) {
+      return dot
+    }
     const tags = feature.get('tags')
     const text = tags['name:zh'] || tags.name || featureKind(tags) || name
     return new Style({ image, text: new Text({ text, offsetY: -9 - size, font: '12px sans-serif',
@@ -128,7 +145,9 @@ export function createOverlay(item, reader, notify) {
       return
     }
     const [w, s, e, n] = bounds
-    if (!force && coverage && w >= coverage[0] && s >= coverage[1] && e <= coverage[2] && n <= coverage[3]) return
+    if (!force && coverage && w >= coverage[0] && s >= coverage[1] && e <= coverage[2] && n <= coverage[3]) {
+      return
+    }
     const signal = request.start()
     const dx = (e - w) * .15
     const dy = (n - s) * .15
@@ -136,20 +155,28 @@ export function createOverlay(item, reader, notify) {
     coverage = validExtent(padded) && w - dx >= -180 && e + dx <= 180 && s - dy >= -85 && n + dy <= 85 ? padded : bounds
     try {
       const data = await listMapFeatures(id, coverage, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       source.clear()
       source.addFeatures(reader.readFeatures(data))
-      if (data.truncated) coverage = null
+      if (data.truncated) {
+        coverage = null
+      }
       notify(data.truncated ? '仅显示 2000 个，请放大' : '')
     } catch (error) {
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       coverage = null
       source.clear()
       notify(error.message)
     }
   }
   function refresh(bounds) {
-    if (layer.getVisible()) return update(bounds, true, true)
+    if (layer.getVisible()) {
+      return update(bounds, true, true)
+    }
   }
   return { id, layer, area: areas.some(item => item.id === id), update, refresh, cancel: request.cancel }
 }

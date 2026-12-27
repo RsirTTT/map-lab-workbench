@@ -34,8 +34,12 @@ export function createTrackLayers(reader) {
     source: matchSource,
     style: (feature) => {
       const type = feature.getGeometry().getType()
-      if (type === 'Polygon') return candidateSearchStyle
-      if (type !== 'LineString') return
+      if (type === 'Polygon') {
+        return candidateSearchStyle
+      }
+      if (type !== 'LineString') {
+        return
+      }
       return feature.get('selected') ? matchedRoadStyle : alternativeRoadStyle
     },
   })
@@ -73,7 +77,9 @@ export function createTrackLayers(reader) {
   })
   function showErrors(errors) {
     errorSource.clear()
-    if (!errors) return
+    if (!errors) {
+      return
+    }
     errorSource.addFeatures(errors.map(({ pointNo, actual }) => new Feature({
       geometry: new Point(trackCoordinates[pointNo - 1]), index: pointNo - 1, missed: actual === null,
     })))
@@ -81,7 +87,9 @@ export function createTrackLayers(reader) {
 
   function showRange(range) {
     rangeSource.clear()
-    if (!range) return
+    if (!range) {
+      return
+    }
     const [start, end] = range
     rangeSource.addFeatures(trackCoordinates.slice(start - 1, end).map(xy => new Feature(new Point(xy))))
   }
@@ -130,12 +138,18 @@ export function createTrackLayers(reader) {
   function moveCursor(map, index, mode = 'reveal') {
     const coordinate = trackCoordinates[index]
     playbackCursor.setGeometry(new Point(coordinate))
-    if (!cursorSource.hasFeature(playbackCursor)) cursorSource.addFeature(playbackCursor)
-    if (mode === 'fixed') return
+    if (!cursorSource.hasFeature(playbackCursor)) {
+      cursorSource.addFeature(playbackCursor)
+    }
+    if (mode === 'fixed') {
+      return
+    }
     if (mode === 'center') {
       const view = map.getView()
       // 防止刚载入轨迹时的缩放动画把中心拉回全轨迹范围。
-      if (view.getAnimating()) view.cancelAnimations()
+      if (view.getAnimating()) {
+        view.cancelAnimations()
+      }
       view.setCenter(coordinate)
       return
     }
@@ -148,7 +162,9 @@ export function createTrackLayers(reader) {
 
   function showRoadMatch(result) {
     matchSource.clear()
-    if (!result) return
+    if (!result) {
+      return
+    }
     const { center, radiusMeters } = result.searchArea
     const outline = circular([center.lon, center.lat], radiusMeters, 64).transform('EPSG:4326', 'EPSG:3857')
     matchSource.addFeature(new Feature(outline))
@@ -174,7 +190,9 @@ export function createTrackLayers(reader) {
   }
 
   function fit(map) {
-    if (trackSource.isEmpty()) return
+    if (trackSource.isEmpty()) {
+      return
+    }
     map.getView().fit(trackSource.getExtent(), { padding: [36, 36, 36, 36], maxZoom: 17, duration: 240 })
   }
 

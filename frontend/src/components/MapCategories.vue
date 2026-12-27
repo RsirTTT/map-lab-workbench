@@ -57,18 +57,81 @@ function selectGroup(group, checked) {
 </script>
 
 <style scoped>
-.categories { width: 100%; min-width: 0; font-size: .83rem; }
-summary, label { cursor: pointer; padding: 6px; border-radius: 3px; }
-summary { color: var(--ink); font-weight: 600; }
-summary span { float: right; font-size: .75rem; font-weight: 400; color: var(--muted); }
-summary:hover, label:hover { background: var(--tint); }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); padding-left: 8px; }
-.editable .choices { grid-template-columns: 1fr; }
-.editable .choice { display: grid; grid-template-columns: 1fr auto; align-items: center; }
-.choice small { grid-column: 1 / -1; }
-.all { grid-column: 1 / -1; color: var(--accent); }
-label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-label input { margin: 0; }
-i { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; }
-small { display: block; white-space: normal; color: var(--muted); padding: 2px 6px; }
+.categories {
+  width: 100%;
+  min-width: 0;
+  font-size: .83rem;
+}
+
+summary, label {
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 3px;
+}
+
+summary {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+summary span {
+  float: right;
+  font-size: .75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+summary:hover, label:hover {
+  background: var(--tint);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  padding-left: 8px;
+}
+
+.editable .choices {
+  grid-template-columns: 1fr;
+}
+
+.editable .choice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.choice small {
+  grid-column: 1 / -1;
+}
+
+.all {
+  grid-column: 1 / -1;
+  color: var(--accent);
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+label input {
+  margin: 0;
+}
+
+i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-left: auto;
+}
+
+small {
+  display: block;
+  white-space: normal;
+  color: var(--muted);
+  padding: 2px 6px;
+}
 </style>
