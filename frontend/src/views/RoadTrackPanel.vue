@@ -5,9 +5,11 @@
     </svg>
     <h1>MapLab</h1>
     <nav aria-label="工作模式">
-      <button type="button" :aria-pressed="!planning" @click="planning = false">地图匹配</button>
-      <button type="button" :aria-pressed="planning" :disabled="annotating || fileBusy || historyBusy || !!progress"
+      <button type="button" :aria-pressed="!planning && !driving" @click="driving = false; planning = false">地图匹配</button>
+      <button type="button" :aria-pressed="planning && !driving" :disabled="modeLocked"
         :title="annotating ? '请先退出人工标注' : undefined" @click="enterPlanning">路线规划</button>
+      <button type="button" :aria-pressed="driving" :disabled="modeLocked || planner.route.busy"
+        @click="enterDriving">三维驾驶</button>
     </nav>
   </header>
   <div v-if="fileBusy || historyError || fileError || badRowCount || roadError" class="notices" role="status">
@@ -17,7 +19,9 @@
     <span v-if="badRowCount">跳过 {{ badRowCount }} 行，涉及行号 {{ badRows.join('、') }}{{ badRowCount > badRows.length ? '等' : '' }}。</span>
     <span v-if="roadError">{{ roadError }} <button class="link-button" type="button" @click="loadRoads">重试</button></span>
   </div>
-  <main class="track-grid">
+  <DriveView v-if="driving" :samples="trackSamples" :path="planner.route.result?.path"
+    :prefer-route="planning" />
+  <main v-show="!driving" class="track-grid">
     <CivicMap
       ref="map"
       :route="planning ? planner.route : null"
@@ -50,10 +54,14 @@
               </svg>
               匹配调优
             </h2>
-            <span>已应用 {{ matchingSettings.radiusMeters }} 米 · 最多 {{ matchingSettings.windowSize }} 点<br />
-              σ {{ matchingSettings.sigmaMeters }} 米 · β {{ matchingSettings.betaMeters }} 米</span>
-            <button type="button" class="link-button" :aria-expanded="settingsOpen" aria-controls="settings-fields"
-              @click="settingsOpen = !settingsOpen">{{ settingsOpen ? '收起' : '展开' }}</button>
+            <button type="button" class="settings-toggle" :aria-expanded="settingsOpen"
+              aria-controls="settings-fields" :aria-label="settingsOpen ? '收起匹配调优' : '展开匹配调优'"
+              @click="settingsOpen = !settingsOpen">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
           </div>
           <div id="settings-fields" v-show="settingsOpen">
             <div class="matching-fields">
@@ -108,13 +116,13 @@
           <p class="muted">百分比为候选路段的相对得分，不能代表匹配准确率。</p>
         </div>
         <p v-else-if="!historyBusy && !historyError && !history.length && !fileBusy && !canPlay" class="muted">
-          点击底部「导入 TXT」，或按 README 导入示例轨迹后刷新。匹配前，请点击「图层」右侧的下载按钮获取轨迹附近的 OSM 路网。
+          点击底部「导入轨迹文件」选择 TXT 文件，也可以先点击「下载示例」再导入。匹配前，请点击「图层」右侧的下载按钮获取轨迹附近的 OSM 路网。
         </p>
         <p v-else-if="!match && !matching && !matchError" class="muted">点击地图轨迹或拖动底部进度条，查看当前点的候选道路。</p>
       </template>
     </aside>
   </main>
-  <footer v-if="planning" class="console route-bar" aria-live="polite">
+  <footer v-if="planning && !driving" class="console route-bar" aria-live="polite">
     <template v-if="planner.route.result">
       <strong>{{ (planner.route.result.meters / 1000).toFixed(3) }} 公里</strong>
       <span>{{ planner.route.result.legs.length }} 个路段</span>
@@ -122,7 +130,7 @@
     </template>
     <span v-else>{{ planner.route.busy ? '正在计算路线…' : 'OSM 路网 · 依次选择起点和终点，按距离规划' }}</span>
   </footer>
-  <footer v-else class="console" aria-label="轨迹与回放">
+  <footer v-else-if="!driving" class="console" aria-label="轨迹与回放">
     <div class="track-toolbar">
       <div class="track-picker">
         <label for="history">GPS 轨迹</label>
@@ -157,12 +165,30 @@
               fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
             </svg>
-            导入 TXT</summary>
+            导入轨迹文件</summary>
           <div class="import-body card">
-            <label>选择 TXT 文件 · 自动保存到数据库
-              <input type="file" :disabled="annotating || fileBusy || historyBusy" accept=".txt,text/plain" @change="chooseFile" />
-            </label>
-            <p class="muted">UTF-8 · WGS84 · 每行填写经度、纬度，可附时间，用英文逗号分隔。保存文件名、有效坐标、时间和分段信息。</p>
+            <div class="import-heading">
+              <label for="track-file">选择 TXT 文件</label>
+              <div class="format-help">
+                <button type="button" aria-label="轨迹文件格式" aria-describedby="track-format"
+                  @click="$event.currentTarget.focus()">
+                  <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"
+                    stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                    <circle cx="10" cy="10" r="8" />
+                    <path d="M10 9.5v4M10 6.5v.1" />
+                  </svg>
+                </button>
+                <div id="track-format" role="tooltip">
+                  <strong>TXT 文件 · UTF-8 · WGS84</strong><br />
+                  每行一个点，依次填写经度、纬度和可选的时间，用英文逗号分隔。<br />
+                  <code>121.4731,31.2301,2026-01-01T08:00:00Z</code><br />
+                  导入后自动保存文件名、有效坐标、时间和分段信息到数据库。
+                </div>
+              </div>
+              <a class="example-download" href="/example-track.txt" download="轨迹格式示例.txt">下载示例</a>
+            </div>
+            <input id="track-file" type="file" :disabled="annotating || fileBusy || historyBusy"
+              accept=".txt,text/plain" @change="chooseFile" />
           </div>
         </details>
       </div>
@@ -176,7 +202,7 @@
       :locked="locked"
       :current-point="currentPoint"
       :point-count="pointCount"
-      @restart="startPlayback(0)"
+      @restart="pauseAndSeek(0)"
       @toggle="togglePlayback"
       @move="moveTo"
     />
@@ -184,7 +210,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import PlaybackBar from '../components/PlaybackBar.vue'
 import RoutePanel from '../components/RoutePanel.vue'
 import { useRoutePlan } from '../composables/useRoutePlan.js'
@@ -197,6 +223,9 @@ import { usePlayback } from '../composables/usePlayback.js'
 import { useRoadViewport } from '../composables/useRoadViewport.js'
 import { useTrackLibrary } from '../composables/useTrackLibrary.js'
 
+const DriveView = defineAsyncComponent(() => import('./DriveView.vue'))
+const driving = ref(false)
+const modeLocked = computed(() => annotating.value || fileBusy.value || historyBusy.value || !!progress.value)
 const map = ref(null)
 const planning = ref(false)
 const planner = useRoutePlan()
@@ -261,7 +290,15 @@ function moveTo(index) {
   }
 }
 
+function enterDriving() {
+  if (playing.value) {
+    togglePlayback()
+  }
+  driving.value = true
+}
+
 function enterPlanning() {
+  driving.value = false
   if (playing.value) {
     togglePlayback()
   }
@@ -362,7 +399,7 @@ onMounted(loadHistory)
   }
 
   .app-title nav button {
-    padding: 5px 7px;
+    padding: 5px 4px;
   }
 }
 
@@ -424,8 +461,68 @@ onMounted(loadHistory)
   box-shadow: 0 10px 32px #14281f25;
 }
 
-.import-body p {
-  margin-bottom: 0;
+.import-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+#track-file,
+#track-file::file-selector-button {
+  font-size: .75rem;
+}
+
+.example-download {
+  font-size: .75rem;
+  white-space: nowrap;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.example-download:hover {
+  text-decoration: underline;
+}
+
+.format-help {
+  margin-left: auto;
+}
+
+.format-help button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.format-help:hover button,
+.format-help:focus-within button {
+  color: var(--accent);
+}
+
+.format-help [role="tooltip"] {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: #26384a;
+  color: white;
+  font-size: .78rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.format-help:hover [role="tooltip"],
+.format-help:focus-within [role="tooltip"] {
+  display: block;
 }
 
 .notices {
@@ -462,12 +559,6 @@ onMounted(loadHistory)
   gap: 8px;
 }
 
-.playback-heading span {
-  font-size: .82rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .matching-settings .button, .file-tools .button, .playback-heading h2 {
   display: flex;
   align-items: center;
@@ -479,7 +570,7 @@ onMounted(loadHistory)
   flex: none;
 }
 
-.playback-heading svg {
+.playback-heading h2 svg {
   color: var(--accent);
 }
 
@@ -497,9 +588,26 @@ onMounted(loadHistory)
   padding-bottom: 8px;
 }
 
-.matching-settings .link-button {
-  font-size: .82rem;
-  white-space: nowrap;
+.settings-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.settings-toggle:hover,
+.settings-toggle:focus-visible {
+  background: #e8f1fa;
+  color: var(--accent);
+}
+
+.settings-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .playback-heading h2 {
@@ -508,12 +616,6 @@ onMounted(loadHistory)
 
 .matching-settings .button {
   width: 100%;
-}
-
-.matching-settings .playback-heading span {
-  text-align: right;
-  font-size: .75rem;
-  line-height: 1.5;
 }
 
 .matching-fields {
